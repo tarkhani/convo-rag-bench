@@ -1,0 +1,101 @@
+# Strategy registry. A strategy = one component per stage + named variants.
+# A variant is a dict of overrides merged on top of the base stages (a changed `type` replaces that block).
+# Pick one with  -s <id>  or  -s <id>~<variant>;  tweak any param with  --set stage.param=value
+# Every resolved config gets a tag  id~variant@sha8, so changed settings never mix with old results.
+#
+# Stage types available now (see ragzoo/stages):
+#   segmenter = chunking. Not a variant: pick it on the command line with --chunk (zoo list chunkers):
+#     --chunk words:256        strict cut every N words, even mid-turn (fixed_words; params chunk_size, overlap)
+#     --chunk fullturn:256     whole turns packed to ~N words (turn_pack; params chunk_size, overlap)
+#     --chunk turns:3          exactly N turns per chunk (turn_window; params turns, stride, max_words, min_words)
+#     Repeat --chunk to compare several in one run. Each strategy below has a default chunking (its base).
+#   index:     bm25 | dense | hybrid (bm25 + dense); embedder: {model: <name>}   pick with --embedder
+#   retriever: single | rrf (needs index: hybrid)
+#   reranker:  none | cross_encoder {model: <name>}  (optional stage)               pick with --reranker
+#   generator: none (retrieval-only metrics) | llm {model: <name>}                    pick with --llm
+#              answer settings are flags too: --top-n --prompt --dates --evidence-tokens --answer-tokens
+#   Models are named, not tied to a place: `zoo list models`. Where they run is only --on local|kaggle|pod|api.
+strategies:
+  - id: bm25-baseline
+    description: Strict 256-word cuts (ignores turns), BM25 keyword search, top 10. The baseline to beat.
+    stages:
+      segmenter: {type: fixed_words, chunk_size: 256, overlap: 32}
+      index:     {type: bm25, k1: 1.5, b: 0.75, stopwords: true}
+      retriever: {type: single, k: 10}
+      generator: {type: none}
+    variants:
+      llm:      {generator: {type: llm, max_evidence_tokens: 2000}}
+    status: active
+
+  - id: dense
+    description: Full-turn ~256-word chunks, embedding (meaning) search only. Default model bge-small (pick with --embedder).
+    stages:
+      segmenter: {type: turn_pack, chunk_size: 256, overlap: 32, header: true}
+      index:     {type: dense, embedder: {model: bge-small}}
+      retriever: {type: single, k: 10}
+      generator: {type: none}
+    status: active
+
+  - id: hybrid
+    description: BM25 + embedding search fused with reciprocal rank fusion. Default model bge-small (pick with --embedder).
+    stages:
+      segmenter: {type: turn_pack, chunk_size: 256, overlap: 32, header: true}
+      index:     {type: hybrid, embedder: {model: bge-small}}
+      retriever: {type: rrf, k: 10, rrf_k: 60, per_index: 100, weights: {bm25: 1.0, dense: 1.0}}
+      generator: {type: none}
+    variants:
+      bm25-heavy: {retriever: {weights: {bm25: 2.0, dense: 1.0}}}
+    status: active
+
+  - id: hybrid-rerank
+    description: Hybrid top 50 re-scored by a cross-encoder, top 10 kept. Defaults bge-small + minilm (pick with --embedder / --reranker).
+    stages:
+      segmenter: {type: turn_pack, chunk_size: 256, overlap: 32, header: true}
+      index:     {type: hybrid, embedder: {model: bge-small}}
+      retriever: {type: rrf, k: 10, depth: 50, rrf_k: 60, per_index: 100}
+      reranker:  {type: cross_encoder, model: minilm, candidates: 50}
+      generator: {type: none}
+    variants:
+      llm:       {generator: {type: llm, max_evidence_tokens: 2000}}
+    status: active
+
+  - id: mem0
+    description: >-
+      Mem0 open-source memory (mem0ai package, its own extraction prompt and search). Fed one turn at a time like
+      Mem0's LoCoMo benchmark; an LLM turns turns into memories (pick with --memory-llm), built once per conversation
+      and cached. Slow to build: one LLM call per turn. Default embedder bge-small (pick with --embedder).
+    stages:
+      segmenter: {type: turn_window, turns: 1, header: false}
+      index:     {type: mem0, embedder: {model: bge-small}}
+      retriever: {type: single, k: 10, depth: 20}
+      generator: {type: none}
+    variants:
+      llm:       {generator: {type: llm, max_evidence_tokens: 2000}}
+    status: active
+
+  - id: zep
+    description: >-
+      Zep's open-source temporal knowledge graph (graphiti-core package, its own prompts and search). Fed one turn at a
+      time as message episodes with the session date; an LLM extracts entities and facts (pick with --memory-llm), built
+      once per conversation and cached in an embedded graph file. Slowest to build: several LLM calls per turn.
+      Default embedder bge-small (pick with --embedder).
+    stages:
+      segmenter: {type: turn_window, turns: 1, header: false}
+      index:     {type: graphiti, embedder: {model: bge-small}, group_filter: false}
+      retriever: {type: single, k: 10, depth: 20}
+      generator: {type: none}
+    variants:
+      llm:       {generator: {type: llm, max_evidence_tokens: 2000}}
+    status: active
+
+  # ---- Baseline: the answer model with perfect retrieval, to read every other row against (needs an LLM, e.g. --llm). ----
+  - id: oracle
+    description: >-
+      Baseline (upper bound). The answer model gets exactly the gold evidence turns (from the dataset's own annotations), in order. What the answer
+      model and judge can reach with perfect retrieval. Questions without gold evidence get no excerpts.
+    stages:
+      segmenter: {type: turn_window, turns: 1, header: true}
+      index:     {type: all}
+      retriever: {type: oracle}
+      generator: {type: llm, max_evidence_tokens: 2000}
+    status: active

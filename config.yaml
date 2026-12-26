@@ -1,0 +1,63 @@
+# Run settings only. Datasets and strategies live in registry/.
+#
+# Where models run is chosen per run with  --on local | kaggle | pod | api  (this line is only the default LLM server
+# for local runs). Which models run is chosen with --embedder / --reranker / --llm  (zoo list models).
+backend: local
+
+backends:
+  local:   # e.g. Ollama or llama.cpp server on this laptop (keep the model small)
+    base_url: http://localhost:11434/v1
+    llm: qwen2.5:1.5b-instruct
+    embed: nomic-embed-text
+    api_key_env: null
+  pod:     # Runpod GPU pod running vLLM (LLM + embeddings + reranker); replace POD_ID
+    base_url: https://POD_ID-8000.proxy.runpod.net/v1
+    llm: Qwen/Qwen2.5-7B-Instruct
+    embed: BAAI/bge-m3
+    rerank: BAAI/bge-reranker-v2-m3
+    # embed_base_url / rerank_base_url: set these if embeddings or the reranker are served on another port
+    api_key_env: POD_API_KEY
+  api:     # any hosted OpenAI-compatible API
+    base_url: https://YOUR-PROVIDER/v1
+    llm: YOUR-MODEL
+    embed: YOUR-EMBEDDING-MODEL
+    api_key_env: LLM_API_KEY
+
+# LLM judge for answer accuracy (turn on per run with --judge). Keep it FIXED across runs so scores compare.
+judge:
+  enabled: false
+  backend: local        # which backends entry serves the judge
+  model: qwen2.5:3b-instruct   # null = that backend's llm
+
+run:
+  seed: 0
+  temperature: 0
+  timeout_s: 120
+  max_tokens: 256
+
+# Where big files go. data/ and cache/ (downloaded models, embeddings, indexes) can grow;
+# point them elsewhere if they get big or your folder is synced, e.g.  cache: /data/ragzoo-cache
+paths:
+  data: data
+  cache: cache
+  results: results
+  logs: logs
+  reports: reports
+
+# Where embeddings / reranker run on THIS PC: auto = GPU if onnxruntime can use one, else CPU. (zoo doctor shows it)
+# Ollama picks the GPU for LLMs by itself.
+compute:
+  device: auto          # auto | gpu | cpu   (per machine: put compute.device in config.local.yaml)
+
+# Remote mode: `zoo run ... --on kaggle` runs the same job on a free Kaggle GPU notebook.
+# `zoo remote setup` asks for your Kaggle username + token once (kept in %USERPROFILE%\.kaggle, never in this folder).
+remote:
+  kaggle:
+    username: null                    # filled from setup; or set it here
+    kernel_slug: ragzoo-run           # the private notebook name on your Kaggle account
+    ollama_version: null              # pin Ollama on Kaggle, e.g. "0.13.0" (null = latest; the version used is recorded)
+    dataset_slug: null                # private dataset holding the code + data; null = <kernel_slug>-code
+    enable_gpu: true
+    machine_shape: NvidiaTeslaT4      # GPU T4 x2 (null = same). Others: NvidiaL4, NvidiaTeslaA100 if your account has them
+    llm: qwen2.5:7b-instruct          # answer model on Kaggle (Ollama on the GPU)
+    judge_model: qwen2.5:14b-instruct # judge model on Kaggle

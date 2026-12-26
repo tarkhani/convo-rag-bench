@@ -1,0 +1,173 @@
+"""Your own data: one JSONL file in my_datasets/, one conversation per line. `-d my_datasets/name.jsonl` (or any
+path to a .jsonl file) checks the file, copies it into my_datasets/ and runs on it; after that `-d name` works too.
+
+Format (one line per conversation; ids are optional, defaults shown):
+
+  {"id": "conv-1",
+   "sessions": [
+     {"id": "S1", "date": "2024-05-01 10:00",
+      "turns": [{"id": "S1:1", "speaker": "Ana", "text": "I moved to Lisbon last week."},
+                {"speaker": "Ben", "text": "Nice! For work?"}]}],
+   "questions": [
+     {"id": "q1", "question": "Where did Ana move?", "answer": "Lisbon", "type": "single-hop", "evidence": ["S1:1"]},
+     {"question": "What is Ben's job?", "answer": null, "type": "unanswerable"}]}
+
+- sessions: in time order; "date" is optional (date-aware settings use it).
+- turns: "speaker" and "text" are required. A turn's "id" defaults to "<session id>:<n>" (n from 1).
+- questions: "question" is required. "answer": the gold answer, or null when the conversation does not answer it
+  (scored as "should abstain"). "type": any label; results are broken down by it (default "general").
+  "evidence": ids of the turns that hold the answer. Without it the retrieval metrics (recall@k ...) are skipped
+  for that question; answer accuracy (--judge) still works.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+from ragzoo.datasets.base import Dataset
+from ragzoo.schema import Question, Session, Turn
+from ragzoo.util import ROOT, file_sha
+
+MY_DIR = ROOT / "my_datasets"
+
+
+class FormatError(SystemExit):
+    pass
+
+
+def _parse(path: Path):
+    """-> (corpora, questions, notes). Raises FormatError naming the line and field at the first problem."""
+    corpora, questions, notes, qids = {}, [], [], set()
+    no_ev = 0
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    for ln, raw in enumerate(lines, 1):
+        if not raw.strip():
+            continue
+        where = f"{path.name} line {ln}"
+
+        def bad(msg):
+            raise FormatError(f"{where}: {msg}\n(the format is described in ragzoo/datasets/custom.py and the README)")
+        try:
+            conv = json.loads(raw)
+        except json.JSONDecodeError as e:
+            bad(f"not valid JSON ({e.msg} at column {e.colno}). Each line must be one whole conversation.")
+        if not isinstance(conv, dict):
+            bad("each line must be a JSON object with \"sessions\" and \"questions\"")
+        cid = str(conv.get("id") or f"conv-{ln}")
+        if cid in corpora:
+            bad(f"conversation id '{cid}' is used twice")
+        sessions_in = conv.get("sessions")
+        if not isinstance(sessions_in, list) or not sessions_in:
+            bad("\"sessions\" must be a non-empty list")
+        sessions, turn_ids = [], set()
+        for si, s in enumerate(sessions_in, 1):
+            if not isinstance(s, dict) or not isinstance(s.get("turns"), list) or not s["turns"]:
+                bad(f"session {si}: needs a non-empty \"turns\" list")
+            sid = str(s.get("id") or f"S{si}")
+            date = s.get("date")
+            turns = []
+            for ti, t in enumerate(s["turns"], 1):
+                if not isinstance(t, dict) or not str(t.get("text") or "").strip() or not t.get("speaker"):
+                    bad(f"session {sid}, turn {ti}: needs \"speaker\" and non-empty \"text\"")
+                tid = str(t.get("id") or f"{sid}:{ti}")
+                if tid in turn_ids:
+                    bad(f"turn id '{tid}' is used twice in conversation '{cid}'")
+                turn_ids.add(tid)
+                turns.append(Turn(tid, str(t["speaker"]), str(t["text"]), sid, t.get("time") or date))
+            sessions.append(Session(sid, date, turns, s.get("title")))
+        corpora[cid] = sessions
+        qs = conv.get("questions") or []
+        if not isinstance(qs, list):
+            bad("\"questions\" must be a list")
+        sess_of = {t.turn_id: s.session_id for s in sessions for t in s.turns}
+        for qi, q in enumerate(qs, 1):
+            if not isinstance(q, dict) or not str(q.get("question") or "").strip():
+                bad(f"question {qi}: needs a non-empty \"question\"")
+            raw_ev = q.get("evidence")
+            if raw_ev is not None and not isinstance(raw_ev, list):
+                bad(f"question {qi}: \"evidence\" must be a list of turn ids, e.g. [\"S1:2\"]")
+            ev = [str(e) for e in (raw_ev or [])]
+            unknown = [e for e in ev if e not in sess_of]
+            if unknown:
+                bad(f"question {qi}: evidence {unknown[:3]} are not turn ids of this conversation "
+                    f"(ids look like {next(iter(sess_of))})")
+            no_ev += not ev
+            ans = q.get("answer")
+            if ans is not None and not str(ans).strip():
+                bad(f"question {qi}: \"answer\" is empty. Use null for a question the conversation does not answer.")
+            qid = f"{cid}-{q.get('id') or f'q{qi}'}"
+            if qid in qids:
+                bad(f"question {qi}: id '{q.get('id')}' is used twice in conversation '{cid}'")
+            qids.add(qid)
+            questions.append(Question(
+                qid=qid, corpus_id=cid, question=str(q["question"]),
+                answer=None if ans is None else str(ans), qtype=str(q.get("type") or "general"), evidence=ev,
+                evidence_sessions=sorted({sess_of[e] for e in ev}), answerable=ans is not None,
+                now=q.get("date") or (sessions[-1].date if sessions else None)))
+    if not corpora:
+        raise FormatError(f"{path.name}: no conversations found")
+    if not questions:
+        raise FormatError(f"{path.name}: no questions found; add a \"questions\" list to at least one conversation")
+    if no_ev:
+        notes.append(f"{no_ev} of {len(questions)} questions have no \"evidence\": retrieval metrics skip them "
+                     "(answer accuracy with --judge still counts them)")
+    return corpora, questions, notes
+
+
+def entries() -> dict[str, dict]:
+    """Registry entries for the files in my_datasets/."""
+    out = {}
+    for p in sorted(MY_DIR.glob("*.jsonl")) if MY_DIR.exists() else []:
+        n = "?"
+        if p.stat().st_size < 20 * 2**20:   # count only small files: the registry loads on every command
+            try:
+                n = len(_parse(p)[1])
+            except SystemExit:
+                n = "? (file has errors: run it with -d to see them)"
+        out[p.stem] = {"id": p.stem, "name": f"your data: my_datasets/{p.name}", "adapter": "custom",
+                       "path": str(p), "download_mb": round(p.stat().st_size / 2**20, 1), "questions": n,
+                       "local_ok": True, "status": "active"}
+    return out
+
+
+def resolve_arg(x: str) -> str:
+    """A -d value that is a path to a .jsonl file -> check it, copy it into my_datasets/, return its dataset id."""
+    p = Path(x)
+    if p.suffix.lower() != ".jsonl" or not p.is_file():
+        return x
+    from ragzoo import registry
+    builtin = {e["id"] for e in (registry.yaml_entries("datasets"))}
+    if p.stem in builtin:   # checked before copying: a clash would hide the built-in dataset
+        raise FormatError(f"{p.name}: '{p.stem}' is the name of a built-in dataset. Rename the file "
+                          f"(e.g. my-{p.stem}.jsonl) and run again.")
+    _, qs, notes = _parse(p)
+    MY_DIR.mkdir(exist_ok=True)
+    dest = MY_DIR / p.name
+    if p.resolve() != dest.resolve():
+        if dest.exists() and file_sha(dest, 16) != file_sha(p, 16):
+            print(f"note: my_datasets/{p.name} is replaced by {p} (results of the old file keep their own data version)")
+        shutil.copyfile(p, dest)
+    registry._load.cache_clear()
+    print(f"dataset '{p.stem}': {len({q.corpus_id for q in qs})} conversation(s), {len(qs)} question(s)"
+          + "".join(f"\n  note: {n}" for n in notes))
+    return p.stem
+
+
+class Custom(Dataset):
+    def files(self):
+        return {}
+
+    def is_prepared(self):
+        return Path(self.entry["path"]).is_file()
+
+    def prepare(self, allow_large: bool = False, log=print):
+        if not self.is_prepared():
+            raise SystemExit(f"dataset {self.id}: {self.entry['path']} is missing")
+
+    def data_version(self) -> str:
+        return file_sha(Path(self.entry["path"]), 8)
+
+    def load(self):
+        corpora, questions, _ = _parse(Path(self.entry["path"]))
+        return corpora, questions

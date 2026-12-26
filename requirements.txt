@@ -1,0 +1,13 @@
+# Exact versions this release was tested with (Python 3.11-3.13; numpy 2.3 is the last line that supports 3.11). `pip install -e .[all]` uses ranges instead.
+# Core (BM25, metrics, reports): only PyYAML.
+PyYAML==6.0.4
+# Dense / hybrid / reranker on CPU. fastembed brings onnxruntime (~60 MB installed);
+# models download on first use into cache/models: bge-small ~67 MB, MiniLM reranker ~80 MB.
+numpy==2.3.5
+fastembed==0.9.1
+onnxruntime==1.32.0
+# Optional: 16 MB static embeddings, the lowest-RAM dense option (--embedder wordllama).
+wordllama==0.4.0.post1
+# Optional: remote mode on Kaggle (zoo ... --on kaggle). kaggle 1.8+ imports `six` without declaring it.
+kaggle==2.2.5
+six==1.17.0

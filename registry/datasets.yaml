@@ -1,0 +1,54 @@
+# Dataset registry: the single source of truth for what you can pick with -d.
+# ids are never renamed once results exist; retire one with status: retired.
+# Every adapter converts its source into the same schema: sessions of turns
+# (speaker, text, time) plus questions with a type, gold answer and gold turn ids.
+datasets:
+  - id: locomo
+    name: LoCoMo (10 long two-person conversations)
+    adapter: locomo
+    source: https://github.com/snap-research/locomo
+    url: https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json
+    download_mb: 2.8
+    questions: 1986
+    question_types: [single-hop, multi-hop, temporal, open-domain, adversarial]
+    has_evidence: true
+    local_ok: true
+    status: active
+
+  - id: longmemeval-oracle
+    name: LongMemEval oracle (500 questions, evidence sessions only)
+    adapter: longmemeval
+    source: https://github.com/xiaowu0162/LongMemEval
+    url: https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_oracle.json
+    download_mb: 15
+    questions: 500
+    question_types: [single-session-user, single-session-assistant, single-session-preference, multi-session, temporal-reasoning, knowledge-update, abstention]
+    has_evidence: true
+    local_ok: true
+    status: active
+
+  - id: longmemeval-s
+    name: LongMemEval S (500 questions, ~50 sessions / 115K tokens of history each)
+    adapter: longmemeval
+    source: https://github.com/xiaowu0162/LongMemEval
+    url: https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_s_cleaned.json
+    download_mb: 278
+    large: true          # needs --allow-large; use --limit 50..100 locally
+    questions: 500
+    question_types: [single-session-user, single-session-assistant, single-session-preference, multi-session, temporal-reasoning, knowledge-update, abstention]
+    has_evidence: true
+    local_ok: sample
+    status: active
+
+  - id: qmsum
+    name: QMSum (real AMI / ICSI / parliament meetings, query-based)
+    adapter: qmsum
+    source: https://github.com/Yale-LILY/QMSum
+    url: https://raw.githubusercontent.com/Yale-LILY/QMSum/main/data/ALL/jsonl/{split}.jsonl
+    params: {split: val}   # train | val | test
+    download_mb: 3
+    questions: 272         # the val split (1,808 over all three splits)
+    question_types: [specific, general]
+    has_evidence: true     # specific queries carry turn spans; general ones do not
+    local_ok: true
+    status: active

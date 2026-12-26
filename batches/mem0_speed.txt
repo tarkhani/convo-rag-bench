@@ -1,0 +1,2 @@
+# Mem0 alone on one LoCoMo conversation, to measure its real speed with qwen2.5-7b : zoo remote batch batches\mem0_speed.txt --timeout 60
+run -d locomo -s mem0 --memory-llm qwen2.5-7b --embedder bge-base --conv conv-26

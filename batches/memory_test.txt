@@ -1,0 +1,4 @@
+# Mem0 and Zep on one LoCoMo conversation (conv-26: 419 turns, all its questions), plus the QMSum dense job that ran out of GPU memory
+run -d locomo -s mem0~llm -s zep~llm --memory-llm qwen2.5-7b --llm qwen2.5-7b --embedder bge-base --conv conv-26 --judge --judge-model qwen2.5-14b
+run -d locomo -s hybrid-rerank~llm --chunk fullturn:256 --embedder bge-base --reranker bge-base --llm qwen2.5-7b --conv conv-26 --judge --judge-model qwen2.5-14b
+run -d qmsum -s dense --chunk fullturn:256 --embedder bge-base --limit 300

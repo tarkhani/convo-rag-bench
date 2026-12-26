@@ -1,0 +1,40 @@
+# Suites = datasets x strategies x parameter sweeps. List-valued sweep params expand into one job per combination.
+#   python -m ragzoo sweep quick --dry-run
+#   chunks / embedders / rerankers / llms: lists like the --chunk / --embedder / --reranker / --llm flags;
+#   every combination is crossed with every strategy
+suites:
+  - id: smoke
+    description: Seconds. Checks the whole pipeline on 50 LoCoMo questions.
+    datasets: [locomo]
+    strategies: [bm25-baseline]
+    limit: 50
+
+  - id: quick
+    description: Chunk size x k sweep for BM25 on a 300-question stratified LoCoMo sample.
+    datasets: [locomo]
+    strategies: [bm25-baseline]
+    limit: 300
+    sweep:
+      segmenter.chunk_size: [128, 256, 512]
+      retriever.k: [5, 10]
+
+  - id: chunkers
+    description: Chunking comparison with BM25 on LoCoMo and QMSum. Edit the chunks list to try your own.
+    datasets: [locomo, qmsum]
+    strategies: [bm25-baseline]
+    chunks: [words:256, words:512, fullturn:256, fullturn:512, turns:1, turns:3, turns:6]
+    limit: 300
+
+  - id: retrievers
+    description: BM25 vs dense vs hybrid vs hybrid+rerank on 300 LoCoMo questions (default models).
+    datasets: [locomo]
+    strategies: [bm25-baseline, dense, hybrid, hybrid-rerank]
+    limit: 300
+
+  - id: models
+    description: Embedder x reranker comparison inside hybrid-rerank (small vs big models). Big ones want --on kaggle or pod.
+    datasets: [locomo]
+    strategies: [hybrid-rerank]
+    embedders: [bge-small, bge-m3]
+    rerankers: [minilm, bge-m3]
+    limit: 300
