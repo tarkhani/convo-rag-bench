@@ -259,10 +259,10 @@ def test_graphiti_caps_every_llm_call(tmp_path, monkeypatch):
     import json
     import threading
     from http.server import HTTPServer
-    import numpy as np
     import pytest
     pytest.importorskip("relate")
     pytest.importorskip("graphiti_core")
+    import numpy as np
     import mock_llm
     from ragzoo.schema import Unit
     from ragzoo.stages import memory as MM
@@ -331,10 +331,10 @@ def test_graphiti_caps_every_llm_call(tmp_path, monkeypatch):
 def test_graphiti_keyword_search_uses_every_word(tmp_path, monkeypatch):
     """With Graphiti's group filter, Relate only returns facts that contain the question's first word."""
     import datetime as dt
-    import numpy as np
     import pytest
     pytest.importorskip("relate")
     pytest.importorskip("graphiti_core")
+    import numpy as np
     from graphiti_core.edges import EntityEdge
     from graphiti_core.nodes import EntityNode
     from graphiti_core.search import search_utils as SU
