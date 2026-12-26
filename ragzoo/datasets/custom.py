@@ -47,7 +47,7 @@ def _parse(path: Path):
         where = f"{path.name} line {ln}"
 
         def bad(msg):
-            raise FormatError(f"{where}: {msg}\n(the format is described in ragzoo/datasets/custom.py and the README)")
+            raise FormatError(f"{where}: {msg}\n(the format is described in ragzoo/datasets/custom.py and docs/usage.md)")
         try:
             conv = json.loads(raw)
         except json.JSONDecodeError as e:
