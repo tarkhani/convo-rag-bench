@@ -29,7 +29,7 @@ zoo run -d locomo -s oracle -s hybrid-rerank~llm --llm qwen2.5-7b --judge --on k
 
 ## Memory systems (`-s mem0`, `-s zep`)
 
-These run the official open-source packages, unchanged. The numbers are comparable inside the zoo, not with the
+These run the official open-source packages, unchanged. The numbers are comparable inside this benchmark, not with the
 papers: the answer model, answer prompt, judge and question set differ (see "Differences" below and
 [Comparing with published numbers](metrics.md#comparing-with-published-numbers)).
 
@@ -61,18 +61,18 @@ zoo run -d locomo -s mem0~llm -s zep~llm --memory-llm qwen2.5-7b --llm qwen2.5-7
   for the turns that produced it). With `~llm --judge` the headline is answer accuracy. Facts are much shorter than
   chunks: compare `recall@1000tok` and `ctx tok` for an equal text budget.
 - **Differences from their own evals:**
-  - Answers use the zoo's answer prompt, the same as every other strategy, so only retrieval differs.
+  - Answers use the benchmark's answer prompt, the same as every other strategy, so only retrieval differs.
     Mem0's and Zep's evals use their own answer prompts.
-  - The zoo's judge is used, not theirs.
+  - The benchmark's judge is used, not theirs.
   - Mem0's open-source package has no timestamp parameter (the hosted one does), so the session date goes
     to its extractor as a custom instruction.
   - Graphiti's graph lives in its embedded Relate database file instead of a Neo4j server.
     For Neo4j, use `--set index.db=neo4j` and set the env `NEO4J_URI`, `NEO4J_USER` and `NEO4J_PASSWORD`.
-  - Both use a local LLM instead of OpenAI models. For Graphiti the zoo sets temperature 0 (its default is 1.0).
-  - The zoo caps every Graphiti LLM reply at 1,024 tokens to stop runaway output, which Graphiti's own 16,384-token
+  - Both use a local LLM instead of OpenAI models. For Graphiti the benchmark sets temperature 0 (its default is 1.0).
+  - The benchmark caps every Graphiti LLM reply at 1,024 tokens to stop runaway output, which Graphiti's own 16,384-token
     limit on edge extraction allows, and lets each fact name only one source episode (it is sent one at a time).
     Change with `--set index.temperature=...`, `index.max_tokens=...` or `index.one_episode_index=false`.
-  - The zoo searches without Graphiti's group filter: with it, Relate's keyword search only finds facts that contain
+  - The benchmark searches without Graphiti's group filter: with it, Relate's keyword search only finds facts that contain
     the question's first word (it ignores the parentheses in the query). A store holds one conversation, so nothing
     else can match. `--set index.group_filter=true` puts it back.
   - A turn whose LLM call fails is skipped and counted, as in Mem0's own benchmark (`[mem0] ... N failed` in the log,

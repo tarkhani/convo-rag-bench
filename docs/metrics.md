@@ -34,8 +34,8 @@ For `--on kaggle` that is the checkout you push from: commit first, or the push 
 ## Comparing with published numbers
 
 LoCoMo papers usually drop the adversarial category (5), use GPT-class answer
-models and their own judge prompt. The zoo keeps category 5 (scored as "should decline", and split out in
-`accuracy_unanswerable`), and uses the models you pick. Quote zoo numbers against zoo baselines, not against papers.
+models and their own judge prompt. This benchmark keeps category 5 (scored as "should decline", and split out in
+`accuracy_unanswerable`), and uses the models you pick. Compare its numbers with its own baselines, not with papers.
 
 ## Judge agreement
 

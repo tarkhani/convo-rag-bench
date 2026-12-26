@@ -9,7 +9,7 @@ zoo remote setup                         # once: asks for your Kaggle username +
 ```
 What happens on each run:
 
-1. **Code + data → a private Kaggle dataset** (`<you>/ragzoo-run-code`). The zoo code, your `config.yaml`, stored
+1. **Code + data → a private Kaggle dataset** (`<you>/ragzoo-run-code`). The benchmark code, your `config.yaml`, stored
    context notes and memory stores go in one zip. It is uploaded only when something changed (a hash of the
    contents decides), so most runs upload nothing.
 2. **A short notebook script → a private notebook** (`<you>/ragzoo-run`) on a T4 x2 GPU, with the dataset attached.
@@ -20,7 +20,7 @@ What happens on each run:
 4. **Back home:** waits, then pulls the results into `results/` and the leaderboard (column `where`), plus new context
    notes and memory stores. `--no-wait` returns at once; then `zoo remote status` and `zoo remote pull`.
 
-Several commands in one notebook (models are pulled once, notes are shared): put one zoo command per line in a text
+Several commands in one notebook (models are pulled once, notes are shared): put one `zoo` command per line in a text
 file and run `zoo remote batch jobs.txt` (`--timeout MIN` per command, `--no-wait`). A command that times out is
 stopped and the rest still run; finished results are kept.
 

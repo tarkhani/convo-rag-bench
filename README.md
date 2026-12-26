@@ -5,8 +5,6 @@ This benchmark runs keyword search, embeddings, hybrid search, reranking and two
 Graphiti) on the same questions and scores them the same way. Use the built-in datasets (LoCoMo, LongMemEval, QMSum)
 or your own chats, on your PC or on a free Kaggle GPU.
 
-The project calls itself the "RAG zoo": the command is `zoo` and the Python package is `ragzoo`.
-
 ## How it works
 
 ```
@@ -14,7 +12,7 @@ conversation → chunks → index → search → (rerank) → (LLM answer) → (
 ```
 
 - **Strategies:** a strategy picks one component for each step. You can change any step from the command line.
-- **Retrieval scores:** the datasets mark which messages hold each answer, so the zoo measures how many of them were found.
+- **Retrieval scores:** the datasets mark which messages hold each answer, so the benchmark measures how many of them were found.
   This needs no LLM.
 - **Answer scores:** with `--llm` a model answers from what was found, and with `--judge` a second model marks the answers.
 - **Repeat runs:** finished jobs are skipped. Changed settings count as a new job, so old and new results never mix.
@@ -27,7 +25,7 @@ Needs Python 3.11 to 3.13.
 ```
 git clone https://github.com/tarkhani/convo-rag-bench.git
 cd convo-rag-bench
-python -m pip install -r requirements.txt   # the exact versions the zoo was tested with
+python -m pip install -r requirements.txt   # the exact tested versions
 python -m pip install -e .                  # adds the `zoo` command
 ```
 

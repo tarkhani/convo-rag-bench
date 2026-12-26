@@ -4,7 +4,7 @@
 
 ## Setup notes
 
-On Windows `py -3` works in place of `python`, and `zoo.bat` runs the zoo without installing.
+On Windows `py -3` works in place of `python`, and `zoo.bat` runs the benchmark without installing.
 BM25 alone needs only `PyYAML` (`pip install -e .`). Dense, hybrid and reranker strategies add `fastembed` (CPU ONNX,
 ~60 MB) and download small models on first use (bge-small 67 MB, MiniLM reranker 80 MB). Peak RAM stays under ~700 MB.
 Extras: `pip install -e ".[dense]"`, `".[kaggle]"`, `".[memory]"` (Mem0 + Graphiti), `".[all]"`, `".[dev]"` (tests).
