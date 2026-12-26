@@ -1,8 +1,0 @@
-# clean benchmark
-run -d locomo -s bm25-baseline -s dense -s hybrid --chunk fullturn:256 --embedder bge-base --context off --context on --context-llm qwen2.5-7b --limit 300
-run -d locomo -s hybrid-rerank --chunk fullturn:256 --embedder bge-base --reranker bge-base --context off --context on --context-llm qwen2.5-7b --limit 300
-run -d qmsum -s bm25-baseline -s dense -s hybrid --chunk fullturn:256 --embedder bge-base --limit 300
-run -d qmsum -s hybrid-rerank --chunk fullturn:256 --embedder bge-base --reranker bge-base --limit 300
-run -d locomo -s hybrid-rerank~llm --chunk fullturn:256 --embedder bge-base --reranker bge-base --llm qwen2.5-7b --judge --judge-model qwen2.5-14b --limit 300
-run -d locomo -s hybrid-rerank~llm --chunk fullturn:256 --embedder bge-base --reranker bge-base --llm qwen2.5-7b --top-n 5 --prompt strict --answer-tokens 48 --dates on --judge --judge-model qwen2.5-14b --limit 300
-run -d locomo -s hybrid-rerank~llm --chunk fullturn:256 --embedder bge-base --reranker bge-base --llm qwen2.5-7b --top-n 5 --prompt strict --answer-tokens 48 --context --context-llm qwen2.5-7b --judge --judge-model qwen2.5-14b --limit 300

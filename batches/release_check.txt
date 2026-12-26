@@ -1,5 +1,0 @@
-# release check: full LoCoMo, all strategies; Mem0 head-to-head on conv-26
-run -d locomo -s bm25-baseline -s dense -s hybrid -s hybrid-rerank
-run -d locomo -s oracle -s hybrid-rerank~llm --llm qwen2.5-7b --judge
-run -d locomo -s mem0~llm --memory-llm qwen2.5-7b --llm qwen2.5-7b --judge --conv conv-26
-run -d locomo -s hybrid-rerank~llm --llm qwen2.5-7b --judge --conv conv-26

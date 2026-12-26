@@ -1,1 +1,0 @@
-run -d locomo -s mem0~llm --memory-llm qwen2.5-7b --embedder bge-base --llm qwen2.5-7b --judge --conv conv-26

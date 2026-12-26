@@ -1,3 +1,0 @@
-# hybrid-rerank~llm on LoCoMo conv-26 only: head-to-head with mem0_full (same 199 questions)
-run -d locomo -s hybrid-rerank~llm --chunk fullturn:256 --embedder bge-base --reranker bge-base --llm qwen2.5-7b --judge --judge-model qwen2.5-14b --conv conv-26
-run -d locomo -s hybrid-rerank~llm --chunk fullturn:256 --embedder bge-base --reranker bge-base --llm qwen2.5-7b --top-n 5 --prompt strict --answer-tokens 48 --dates on --judge --judge-model qwen2.5-14b --conv conv-26

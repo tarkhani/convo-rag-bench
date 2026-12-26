@@ -1,2 +1,0 @@
-# 10-question smoke test of the Kaggle setup: BM25 only, no LLM
-run -d locomo -s bm25-baseline --limit 10

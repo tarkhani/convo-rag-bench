@@ -6,6 +6,8 @@ reports/
 results_archive/
 .env
 config.local.yaml
+# local lists of commands for `zoo remote batch`
+batches/
 # your own datasets stay local; only the example is part of the repo
 my_datasets/*
 !my_datasets/example.jsonl
