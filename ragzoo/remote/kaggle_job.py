@@ -1,4 +1,4 @@
-"""The job a Kaggle notebook runs (`zoo ... --on kaggle`): set up the GPU machine, run the zoo commands in order,
+"""The job a Kaggle notebook runs (`zoo ... --on kaggle`): set up the GPU machine, run the `zoo` commands in order,
 copy results to /kaggle/working/out after each one. Called by the short run.py that `zoo` pushes as the notebook.
 
 Setup: pip packages the commands need, Ollama with the LLMs (GPU 0), embedders / rerankers on GPU 1 when there are
@@ -22,8 +22,8 @@ def sh(cmd, **kw):
 
 
 def main(commands, llm_models, timeout_min, work):
-    """commands: zoo argument lists, run in order. llm_models: Ollama tags to pull. timeout_min: per command (0 = none).
-    work: the folder the zoo bundle was unpacked to. Returns the first non-zero exit code, else 0."""
+    """commands: `zoo` argument lists, run in order. llm_models: Ollama tags to pull. timeout_min: per command (0 = none).
+    work: the folder the code bundle was unpacked to. Returns the first non-zero exit code, else 0."""
     CMDS, LLM_MODELS, CMD_TIMEOUT_MIN, WORK = commands, llm_models, timeout_min, work
     CTX = "16384"   # fits Mem0's and Graphiti's prompts
     from ragzoo.stages.memory import MEM0_PACKAGE, GRAPHITI_PACKAGE

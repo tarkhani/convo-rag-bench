@@ -1,4 +1,4 @@
-"""Run zoo jobs on Kaggle's free GPU notebooks.
+"""Run benchmark jobs on Kaggle's free GPU notebooks.
 
   zoo remote setup                          asks for your Kaggle username + API token once (stored in ~/.kaggle)
   zoo run ... --on kaggle   /  zoo sweep <suite> --on kaggle
@@ -215,10 +215,10 @@ def upload_code(cfg, api, cmds=None) -> str:
         z.writestr("BUNDLE_HASH", digest)
     marker = f"BUNDLE_{digest}.txt"   # a file named after this version: seeing it listed means Kaggle serves it
     (d / marker).write_text(digest)
-    # private working copy: zoo code (MIT) plus data under their own licences, so no open-data licence is claimed
+    # private working copy: benchmark code (MIT) plus data under their own licences, so no open-data licence is claimed
     (d / "dataset-metadata.json").write_text(json.dumps(
         {"title": did.split("/")[1], "id": did, "licenses": [{"name": "other"}],
-         "description": "Private working copy for `zoo --on kaggle` runs: RAG zoo code (MIT) and data that keeps "
+         "description": "Private working copy for `zoo --on kaggle` runs: convo-rag-bench code (MIT) and data that keeps "
                         "its own licence. Not for redistribution."}, indent=1))
     mb = (d / "ragzoo_bundle.zip").stat().st_size / 2**20
     print(f"uploading code + data ({mb:.1f} MB, {digest}) to private dataset {did}", flush=True)
@@ -289,7 +289,7 @@ COLLECT = None   # set to a list by `zoo remote batch`: submit() then only recor
 
 
 def submit(cfg, args, llm_models: list[str], wait: bool = True):
-    """args: one zoo command (list of str) or several (list of lists), run one after another in the same notebook."""
+    """args: one `zoo` command (list of str) or several (list of lists), run one after another in the same notebook."""
     if COLLECT is not None:
         COLLECT.append((args, llm_models))
         return

@@ -13,9 +13,6 @@ To test your own conversations you don't need any code: see [Your own data](usag
   planner explain skips. A new model only needs a line in `ragzoo/models.py` (or just pass its Hugging Face id).
 - **A strategy**: an entry (or a variant) in `registry/strategies.yaml`. Never rename an id once it has results.
 
-## Status
+## Ideas not built yet
 
-Done: skeleton, BM25, chunkers via --chunk, models via --embedder/--reranker/--llm on local/kaggle/pod, hybrid RRF, LLM generator,
-LLM judge; LoCoMo / LongMemEval / QMSum adapters; metrics; leaderboard. Endpoint stages are tested against
-`tests/mock_llm.py`; the local fastembed models are first exercised on your machine.
-Ideas not built yet: self-query date/speaker filters, time-aware retrieval.
+Self-query date/speaker filters and time-aware retrieval.

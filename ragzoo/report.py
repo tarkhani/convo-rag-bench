@@ -136,7 +136,7 @@ def build(cfg, records) -> list:
              "the paired difference to the top row on those questions with a 95% bootstrap interval; `tie` means the "
              "interval includes 0. Retrieval metrics are turn-level. `valid` says why a run is not leaderboard-valid "
              "(a subset, a dirty or missing git checkout).")
-    md = ["# RAG zoo leaderboard", "", intro, ""]
+    md = ["# convo-rag-bench leaderboard", "", intro, ""]
     for title, rows in tbs:
         c = _cols(rows)
         md += [f"## {title}", "", "| " + " | ".join(c) + " |", "|" + "---|" * len(c)]
@@ -160,7 +160,7 @@ def build(cfg, records) -> list:
                 tds.append(f"<td{cls}>{html.escape(_fmt(v))}</td>")
             body.append("<tr>" + "".join(tds) + "</tr>")
         parts.append(f"<h2>{html.escape(title)}</h2><table><thead><tr>{th}</tr></thead><tbody>{''.join(body)}</tbody></table>")
-    page = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>RAG zoo leaderboard</title>
+    page = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>convo-rag-bench leaderboard</title>
 <style>
 :root{{color-scheme:light dark;--fg:#1d1d1f;--bg:#fff;--mut:#6e6e73;--line:#e5e5ea;--hi:#e8f0fe}}
 @media(prefers-color-scheme:dark){{:root{{--fg:#f5f5f7;--bg:#141416;--mut:#a1a1a6;--line:#2c2c30;--hi:#1f3a5f}}}}
@@ -170,7 +170,7 @@ table{{border-collapse:collapse;font-variant-numeric:tabular-nums}}
 th,td{{padding:.35rem .6rem;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}}
 th{{position:sticky;top:0;background:var(--bg);font-weight:600}}
 td:nth-child(-n+4),th:nth-child(-n+4){{text-align:left}} td.best{{background:var(--hi);font-weight:600}}
-</style></head><body><h1>RAG zoo leaderboard</h1><p>{html.escape(intro)} Highlighted = best in its table.</p>
+</style></head><body><h1>convo-rag-bench leaderboard</h1><p>{html.escape(intro)} Highlighted = best in its table.</p>
 {''.join(parts)}</body></html>"""
     (d / "leaderboard.html").write_text(page, encoding="utf-8")
     return [d / "leaderboard.md", d / "leaderboard.csv", d / "leaderboard.html"]

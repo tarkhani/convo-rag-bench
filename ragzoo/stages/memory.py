@@ -1,4 +1,4 @@
-"""Memory systems as indexes: the official open-source packages do the work, the zoo only swaps in its models.
+"""Memory systems as indexes: the official open-source packages do the work, the benchmark only swaps in its models.
 
 mem0     -> `mem0ai` (Memory.add with its own extraction prompt, Memory.search with its own scoring)
 graphiti -> `graphiti-core` (Zep's temporal knowledge graph: add_episode, search)
@@ -25,7 +25,7 @@ from ragzoo.schema import Unit
 os.environ.setdefault("MEM0_TELEMETRY", "false")
 os.environ.setdefault("GRAPHITI_TELEMETRY_ENABLED", "false")
 
-# What the zoo adds to the packages. Changing any of these changes the result tag (spec.behaviour) and the store key.
+# What the benchmark adds to the packages. Changing any of these changes the result tag (spec.behaviour) and the store key.
 MEM0_PACKAGE, GRAPHITI_PACKAGE = "mem0ai==2.2.1", "graphiti-core==0.32.1"
 MEM0_INSTRUCTION = "These messages are from a conversation that took place on {date}."
 RESHAPER_VERSION = 1      # _fix_mem0_reply
@@ -116,7 +116,7 @@ def _load_progress(d) -> set:
 
 
 class _ZooEmbedder:
-    """The zoo's embedder (any --embedder, any --on) behind the interface each package expects."""
+    """The benchmark's embedder (any --embedder, any --on) behind the interface each package expects."""
 
     def __init__(self, conf):
         from ragzoo.stages.embedders import build_embedder
@@ -401,7 +401,7 @@ class Graphiti:
         # model they produce run-away JSON that fills the output window (minutes per call, then a parse error).
         # Normal replies are a few hundred tokens. A cut-off reply is retried by Graphiti, then the turn is skipped.
         self.model, self.embedder_conf, self.db = model, embedder or {"type": "fastembed"}, db
-        # one_episode_index: Graphiti asks which of the episodes in a request each fact came from. The zoo sends one
+        # one_episode_index: Graphiti asks which of the episodes in a request each fact came from. The benchmark sends one
         # episode at a time, so [0] is the only right answer, but a 7B model can go on listing numbers without end.
         self.temperature, self.max_tokens, self.one_episode_index = temperature, max_tokens, one_episode_index
         # group_filter: search with Graphiti's group filter. Its keyword query is `group_id:"conv" AND (words of the

@@ -255,7 +255,7 @@ def test_post_json_retries_then_explains(monkeypatch):
 
 
 def test_graphiti_caps_every_llm_call(tmp_path, monkeypatch):
-    """Graphiti asks for 16384 tokens in extract_edges whatever max_tokens it is given; the zoo caps every request."""
+    """Graphiti asks for 16384 tokens in extract_edges whatever max_tokens it is given; the benchmark caps every request."""
     import json
     import threading
     from http.server import HTTPServer

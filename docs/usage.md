@@ -174,8 +174,7 @@ can be repeated to compare values):
 zoo run -d locomo -s hybrid-rerank --llm qwen2.5-7b --top-n 3 --top-n 5 --top-n 10 --judge --on kaggle   # compare
 zoo run -d locomo -s hybrid-rerank --llm qwen2.5-7b --top-n 5 --prompt strict --answer-tokens 48 --dates on --evidence-tokens 1200
 ```
-The second line is what the old `~llm-best` preset did; old results from the removed presets keep counting and show
-their settings by name (e.g. `top_n=5 prompt=strict`).
+The leaderboard shows these settings by name (e.g. `top_n=5 prompt=strict`).
 
 ## Where it runs (`--on`)
 
