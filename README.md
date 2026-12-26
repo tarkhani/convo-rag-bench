@@ -98,6 +98,9 @@ call an LLM for every message, so start with one conversation (`--conv conv-26`)
 | `mem0~llm` | 0.477 (tie with the first row) | 0.478 | 200 |
 | `zep~llm` | 0.387 | 0.560 | 124 |
 
+All scores of these runs: [view the leaderboard page](https://htmlpreview.github.io/?https://github.com/tarkhani/convo-rag-bench/blob/main/results_public/leaderboard.html),
+or get the files: [HTML](results_public/leaderboard.html) (download and open it), [CSV](results_public/leaderboard.csv).
+
 How to read these:
 
 - Mem0 and Zep built their memories with qwen2.5-7b, not the larger models their makers use, and one conversation is
