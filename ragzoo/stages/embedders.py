@@ -1,10 +1,10 @@
 """Embedders. All return L2-normalised float32 numpy arrays.
 
-A strategy names the model ({model: bge-small}, see ragzoo/models.py); the engine follows from --on:
+A strategy names the model ({model: bge-small}, see ragzoo/models.py); the engine follows from --target:
   wordllama            static token embeddings, instant (model: wordllama)
   fastembed            ONNX, GPU if available else CPU (local / kaggle, models fastembed supports)
   sentence-transformers torch, CUDA if available (local / kaggle, any other HF model, e.g. bge-m3)
-  endpoint             OpenAI-compatible /embeddings on the pod / API (--on pod | api)
+  endpoint             OpenAI-compatible /embeddings on the pod / API (--target pod | api)
 """
 from __future__ import annotations
 

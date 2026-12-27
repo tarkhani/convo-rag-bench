@@ -1,4 +1,4 @@
-"""Check the LLM judge against people: `zoo judge sample` writes answers to label by hand, `zoo judge agree` scores
+"""Check the LLM judge against human labels: `zoo judge sample` writes answers to label by hand, `zoo judge evaluate` scores
 the judge on them (agreement and Cohen's kappa). Publish the agreement next to any accuracy number.
 
 The sample is stratified by question type and over-samples the cases a judge gets wrong most: dates and numbers,
@@ -61,7 +61,7 @@ def sample(cfg, run_ids: list[str], n: int = 150, seed: int = 0, out: Path | Non
     return out
 
 
-def agree(path: Path) -> dict:
+def evaluate(path: Path) -> dict:
     rows = [r for r in csv.DictReader(open(path, encoding="utf-8")) if str(r.get("human", "")).strip() in ("0", "1")]
     if not rows:
         raise SystemExit(f"{path}: fill the `human` column with 1 (correct) or 0 (wrong) first")
@@ -76,7 +76,7 @@ def agree(path: Path) -> dict:
     for r, a, b in zip(rows, j, h):
         by_type.setdefault(r["qtype"], []).append(a == b)
     return {"n": n, "agreement": round(po, 3), "kappa": round(kappa, 3),
-            "judge_says_yes": round(pj, 3), "people_say_yes": round(ph, 3),
-            "false_yes": sum(a == 1 and b == 0 for a, b in zip(j, h)),
-            "false_no": sum(a == 0 and b == 1 for a, b in zip(j, h)),
+            "judge_yes_rate": round(pj, 3), "human_yes_rate": round(ph, 3),
+            "false_positives": sum(a == 1 and b == 0 for a, b in zip(j, h)),
+            "false_negatives": sum(a == 0 and b == 1 for a, b in zip(j, h)),
             "by_type": {t: round(sum(v) / len(v), 3) for t, v in sorted(by_type.items())}}

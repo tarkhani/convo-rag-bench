@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ragzoo.schema import Session, Unit
-from ragzoo.util import n_tokens
+from ragzoo.util import count_words
 
 
 def _check(ok: bool, msg: str):
@@ -43,7 +43,7 @@ def _unit(sess, turns, kind, i, header, dates=False):
     )
 
 
-class FixedTokens:
+class TurnPackSegmenter:
     """turn_pack: packs whole consecutive turns into a chunk until it holds about `chunk_size` words,
     then starts the next chunk `overlap` words back. A turn is never split, so a chunk can hold many turns
     (or one very long turn). Old name: fixed_tokens."""
@@ -58,7 +58,7 @@ class FixedTokens:
         units = []
         for sess in sessions:
             turns = sess.turns
-            lens = [n_tokens(f"{t.speaker}: {t.text}") for t in turns]
+            lens = [count_words(f"{t.speaker}: {t.text}") for t in turns]
             i, k = 0, 0
             while i < len(turns):
                 j, total = i, 0
@@ -78,7 +78,7 @@ class FixedTokens:
         return units
 
 
-class Turns:
+class SingleTurnSegmenter:
     """single_turn: one chunk per speaker turn. With min_tokens > 0, short turns ("ok", "yes!") are merged
     forward until the chunk has at least that many words. Old name: turns."""
 
@@ -91,7 +91,7 @@ class Turns:
             buf, k = [], 0
             for t in sess.turns:
                 buf.append(t)
-                if sum(n_tokens(x.text) for x in buf) >= self.min_tokens:
+                if sum(count_words(x.text) for x in buf) >= self.min_tokens:
                     units.append(_unit(sess, buf, "turn", k, self.header, self.dates))
                     buf, k = [], k + 1
             if buf:
@@ -99,7 +99,7 @@ class Turns:
         return units
 
 
-class TurnWindow:
+class TurnWindowSegmenter:
     """turn_window: groups of `turns` consecutive turns, moving `stride` turns each step
     (stride defaults to `turns`, so groups do not overlap; stride < turns makes them overlap).
 
@@ -134,7 +134,7 @@ class TurnWindow:
 
     def _sized(self, sess):
         ts = sess.turns
-        lens = [n_tokens(f"{t.speaker}: {t.text}") for t in ts]
+        lens = [count_words(f"{t.speaker}: {t.text}") for t in ts]
         units, i, k = [], 0, 0
         while i < len(ts):
             j, total = i, 0
@@ -153,7 +153,7 @@ class TurnWindow:
         return units
 
 
-class FixedWords:
+class FixedWordsSegmenter:
     """fixed_words: strict cut, the session text every `chunk_size` words with `overlap`, ignoring turn
     boundaries, so a chunk can start or end mid-turn. A chunk is credited (for recall) with the turns it mostly
     holds: half a turn or more, or half a chunk's worth of a very long turn; a few words of a turn do not count."""
@@ -203,8 +203,9 @@ class FixedWords:
         return units
 
 
-SEGMENTERS = {"fixed_words": FixedWords, "turn_pack": FixedTokens, "single_turn": Turns, "turn_window": TurnWindow,
-              "fixed_tokens": FixedTokens, "turns": Turns}   # last two: old names, kept so old commands still work
+SEGMENTERS = {"fixed_words": FixedWordsSegmenter, "turn_pack": TurnPackSegmenter, "single_turn": SingleTurnSegmenter,
+              "turn_window": TurnWindowSegmenter,
+              "fixed_tokens": TurnPackSegmenter, "turns": SingleTurnSegmenter}   # last two: old names, kept so old commands still work
 
 
 # --chunk shorthand:  <chunker>[:<main value>][,param=value,...]

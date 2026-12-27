@@ -6,7 +6,7 @@ import json
 import sqlite3
 import threading
 
-from ragzoo.util import n_tokens, post_json, sha
+from ragzoo.util import count_words, post_json, sha
 
 PROMPT = """You answer questions about a person's past conversations using only the excerpts below.
 Answer in a short phrase. If the excerpts do not contain the answer, reply exactly: I don't know.
@@ -34,11 +34,9 @@ Answer:"""
 
 PROMPTS = {"default": PROMPT, "strict": STRICT}
 
-ABSTAIN = "i don't know"
 
 
 class NoGenerator:
-    needs_llm = False
 
     def __init__(self, **_):
         pass
@@ -68,7 +66,6 @@ class ResponseCache:
 
 
 class LLMGenerator:
-    needs_llm = True
 
     def __init__(self, max_evidence_tokens: int = 2000, top_n: int | None = None, prompt: str = "default",
                  max_tokens: int | None = None, backend=None, run=None, cache=None, model=None):
@@ -91,7 +88,7 @@ class LLMGenerator:
     def answer(self, question, evidence, now=None):
         parts, used = [], 0
         for u in evidence[: self.top_n] if self.top_n else evidence:
-            t = n_tokens(u.index_text)
+            t = count_words(u.index_text)
             if parts and used + t > self.budget:
                 break
             parts.append(f"<{u.session_id} {u.t_start or ''}>\n{u.index_text}")

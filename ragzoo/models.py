@@ -1,5 +1,5 @@
-"""Model catalog. Which model runs is picked with --embedder / --reranker / --llm / --context-llm / --judge-model;
-where it runs depends only on --on (local | kaggle | pod | api):
+"""Model catalog. The model is chosen with --embedder / --reranker / --llm / --context-llm / --judge-model;
+where it runs depends only on --target (local | kaggle | pod | api):
 
   local, kaggle  in-process: fastembed (ONNX, GPU if available else CPU) when it supports the model, else
                  sentence-transformers (needs torch). LLMs through Ollama (local: this machine, kaggle: the notebook GPU).
@@ -10,7 +10,7 @@ Any Hugging Face id (embedder / reranker) or Ollama tag (llm) not listed here wo
 from __future__ import annotations
 
 EMBEDDERS = {   # short name: hf id, approx RAM, note
-    "wordllama":  {"hf": None, "engine": "wordllama", "params": {"dim": 256}, "ram_mb": 50, "note": "static word vectors, instant, weakest"},
+    "wordllama":  {"hf": None, "engine": "wordllama", "params": {"dim": 256}, "ram_mb": 50, "note": "static word vectors, fastest, lowest quality"},
     "minilm":     {"hf": "sentence-transformers/all-MiniLM-L6-v2", "ram_mb": 250, "note": "small, fast"},
     "bge-small":  {"hf": "BAAI/bge-small-en-v1.5", "ram_mb": 300, "note": "default, good for its size"},
     "bge-base":   {"hf": "BAAI/bge-base-en-v1.5", "ram_mb": 600, "note": "stronger, 2-3x slower on CPU"},
@@ -22,7 +22,7 @@ EMBEDDERS = {   # short name: hf id, approx RAM, note
 RERANKERS = {
     "jina-tiny":  {"hf": "jinaai/jina-reranker-v1-tiny-en", "ram_mb": 150, "note": "smallest"},
     "minilm":     {"hf": "Xenova/ms-marco-MiniLM-L-6-v2", "ram_mb": 200, "note": "default, fast"},
-    "minilm-12":  {"hf": "Xenova/ms-marco-MiniLM-L-12-v2", "ram_mb": 250, "note": "a bit better, 2x slower"},
+    "minilm-12":  {"hf": "Xenova/ms-marco-MiniLM-L-12-v2", "ram_mb": 250, "note": "slightly better, 2x slower"},
     "jina-turbo": {"hf": "jinaai/jina-reranker-v1-turbo-en", "ram_mb": 200, "note": "fast"},
     "bge-base":   {"hf": "BAAI/bge-reranker-base", "ram_mb": 1100, "note": "stronger"},
     "bge-m3":     {"hf": "BAAI/bge-reranker-v2-m3", "ram_mb": 2300, "note": "strongest here; GPU recommended"},
@@ -86,43 +86,3 @@ def reranker_conf(name: str, candidates: int = 50) -> dict:
     if name in ("none", "off"):
         return {"type": "none"}
     return {"type": "cross_encoder", "model": name, "candidates": candidates}
-
-
-# A strategy's config names the model only ({model: bge-small}). Tags are hashed on the older engine-specific form
-# ({type: fastembed, model: BAAI/...}), so results from before the switch keep their tags.
-def embedder_to_new(c: dict) -> dict:
-    c = dict(c)
-    t = c.pop("type", None)
-    if t == "wordllama":
-        return {"model": "wordllama", **c}
-    if t == "fastembed":
-        m = c.pop("model", "BAAI/bge-small-en-v1.5")
-        return {"model": _HF_TO_SHORT["embedder"].get(m, m), **c}
-    return {"type": t, **c} if t else c
-
-
-def embedder_to_legacy(c: dict) -> dict:
-    c = dict(c)
-    if "type" in c or "model" not in c:
-        return c
-    m = c.pop("model")
-    if m == "wordllama":
-        return {"type": "wordllama", **c}
-    return {"type": "fastembed", "model": hf_id("embedder", m), **c}
-
-
-def reranker_to_new(c: dict) -> dict:
-    c = dict(c)
-    if c.get("type") == "fastembed":
-        c["type"] = "cross_encoder"
-        m = c.get("model", "Xenova/ms-marco-MiniLM-L-6-v2")
-        c["model"] = _HF_TO_SHORT["reranker"].get(m, m)
-    return c
-
-
-def reranker_to_legacy(c: dict) -> dict:
-    c = dict(c)
-    if c.get("type") == "cross_encoder":
-        c["type"] = "fastembed"
-        c["model"] = hf_id("reranker", c.get("model", "minilm"))
-    return c

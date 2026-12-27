@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from collections import Counter, defaultdict
 
-from ragzoo.models import embedder_to_legacy
+from ragzoo.compat import embedder_to_legacy
 from ragzoo.util import tokenize
 
 STOPWORDS = set("""a an and are as at be been but by did do does for from had has have he her his how i if in into is it

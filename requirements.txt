@@ -8,6 +8,6 @@ fastembed==0.9.1
 onnxruntime==1.32.0
 # Optional: 16 MB static embeddings, the lowest-RAM dense option (--embedder wordllama).
 wordllama==0.4.0.post1
-# Optional: remote mode on Kaggle (zoo ... --on kaggle). kaggle 1.8+ imports `six` without declaring it.
+# Optional: remote mode on Kaggle (zoo ... --target kaggle). kaggle 1.8+ imports `six` without declaring it.
 kaggle==2.2.5
 six==1.17.0

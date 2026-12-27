@@ -10,9 +10,6 @@ datasets:
     url: https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json
     download_mb: 2.8
     questions: 1986
-    question_types: [single-hop, multi-hop, temporal, open-domain, adversarial]
-    has_evidence: true
-    local_ok: true
     status: active
 
   - id: longmemeval-oracle
@@ -22,9 +19,6 @@ datasets:
     url: https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_oracle.json
     download_mb: 15
     questions: 500
-    question_types: [single-session-user, single-session-assistant, single-session-preference, multi-session, temporal-reasoning, knowledge-update, abstention]
-    has_evidence: true
-    local_ok: true
     status: active
 
   - id: longmemeval-s
@@ -35,9 +29,6 @@ datasets:
     download_mb: 278
     large: true          # needs --allow-large; use --limit 50..100 locally
     questions: 500
-    question_types: [single-session-user, single-session-assistant, single-session-preference, multi-session, temporal-reasoning, knowledge-update, abstention]
-    has_evidence: true
-    local_ok: sample
     status: active
 
   - id: qmsum
@@ -48,7 +39,4 @@ datasets:
     params: {split: val}   # train | val | test
     download_mb: 3
     questions: 272         # the val split (1,808 over all three splits)
-    question_types: [specific, general]
-    has_evidence: true     # specific queries carry turn spans; general ones do not
-    local_ok: true
     status: active

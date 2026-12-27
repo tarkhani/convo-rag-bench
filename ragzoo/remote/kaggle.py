@@ -1,13 +1,13 @@
 """Run benchmark jobs on Kaggle's free GPU notebooks.
 
   zoo remote setup                          asks for the Kaggle username + API token once (stored in ~/.kaggle)
-  zoo run ... --on kaggle   /  zoo sweep <suite> --on kaggle
+  zoo run ... --target kaggle   /  zoo sweep <suite> --target kaggle
                                             puts the code + config in a private Kaggle dataset (only when they
                                             changed), pushes a short notebook script that runs the same command on a
                                             GPU with that dataset attached, then downloads the results into results/
   zoo remote batch jobs.txt                 several commands (one per line) in one notebook
-  zoo context build ... --on kaggle         same, for context notes (pulled into data/context/)
-  zoo remote status | zoo remote pull       check on / fetch a job you did not wait for
+  zoo context build ... --target kaggle     same, for context notes (pulled into data/context/)
+  zoo remote status | zoo remote pull       check on / fetch a job submitted with --no-wait
 
 Datasets download inside Kaggle (they are public URLs). LLMs run with Ollama on the Kaggle GPU; without --llm the
 defaults are config.yaml remote.kaggle (qwen2.5 7B answers, 14B judge).
@@ -89,7 +89,7 @@ def setup(cfg):
         api.kernels_list(mine=True, page_size=1)
     except Exception as e:
         raise SystemExit(f"Kaggle rejected the credentials: {e}")
-    print(f"OK, signed in as {user}. Now try:  zoo sweep smoke --on kaggle")
+    print(f"OK, signed in as {user}. Now try:  zoo sweep smoke --target kaggle")
 
 
 def _kaggle_config(cfg) -> str:
@@ -219,7 +219,7 @@ def upload_code(cfg, api, cmds=None) -> str:
     # private working copy: benchmark code (MIT) plus data under their own licences, so no open-data licence is claimed
     (d / "dataset-metadata.json").write_text(json.dumps(
         {"title": did.split("/")[1], "id": did, "licenses": [{"name": "other"}],
-         "description": "Private working copy for `zoo --on kaggle` runs: convo-rag-bench code (MIT) and data that keeps "
+         "description": "Private working copy for `zoo --target kaggle` runs: convo-rag-bench code (MIT) and data that keeps "
                         "its own licence. Not for redistribution."}, indent=1))
     mb = (d / "ragzoo_bundle.zip").stat().st_size / 2**20
     print(f"uploading code + data ({mb:.1f} MB, {digest}) to private dataset {did}", flush=True)
@@ -286,14 +286,8 @@ def _warn_git():
               flush=True)
 
 
-COLLECT = None   # set to a list by `zoo remote batch`: submit() then only records each command
-
-
 def submit(cfg, args, llm_models: list[str], wait: bool = True):
     """args: one `zoo` command (list of str) or several (list of lists), run one after another in the same notebook."""
-    if COLLECT is not None:
-        COLLECT.append((args, llm_models))
-        return
     if not has_credentials():
         print("No Kaggle credentials yet.")
         setup(cfg)
@@ -347,7 +341,7 @@ def wait_and_pull(cfg, poll_s: int = 30):
         while True:
             try:
                 st, fails = status(cfg), 0
-            except Exception as e:   # a network blip must not end a wait of hours; give up after 20 in a row
+            except Exception as e:   # a transient network error must not end a wait of hours; give up after 20 in a row
                 fails += 1
                 if fails >= 20:
                     raise

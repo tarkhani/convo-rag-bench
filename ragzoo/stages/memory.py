@@ -29,31 +29,31 @@ os.environ.setdefault("GRAPHITI_TELEMETRY_ENABLED", "false")
 # What the benchmark adds to the packages. Changing any of these changes the result tag (spec.behaviour) and the store key.
 MEM0_PACKAGE, GRAPHITI_PACKAGE = "mem0ai==2.2.1", "graphiti-core==0.32.1"
 MEM0_INSTRUCTION = "These messages are from a conversation that took place on {date}."
-RESHAPER_VERSION = 1      # _fix_mem0_reply
+RESHAPER_VERSION = 1      # _normalize_mem0_reply
 MEM0_MAX_TOKENS = 1000    # default extractor output cap
 GRAPHITI_MAX_TOKENS = 1024   # default output cap of every Graphiti LLM call (see _cap_replies)
 
-_OPEN = {}   # store dir -> open client (an embedded store can only be opened once per process)
+_open_clients = {}   # store dir -> open client (an embedded store can only be opened once per process)
 for _name in ("mem0", "httpx", "httpx2", "qdrant_client", "graphiti_core", "neo4j"):
     logging.getLogger(_name).setLevel(logging.WARNING)
 
 
-_CLOSE = {}
+_client_closers = {}
 
 
 @atexit.register
 def _close_all():
-    for c in _CLOSE.values():
+    for c in _client_closers.values():
         try:
             c.close()
         except Exception:
             pass
-    _CLOSE.clear()
-    _OPEN.clear()
+    _client_closers.clear()
+    _open_clients.clear()
 
 
 def _llm_endpoint(model: str):
-    """(base_url, api_key, model name) of the chosen LLM where this run happens (--on)."""
+    """(base_url, api_key, model name) of the chosen LLM where this run happens (--target)."""
     from ragzoo.config import backend_settings
     from ragzoo.models import llm_name_for
     from ragzoo.stages.runtime import RUNTIME
@@ -63,8 +63,8 @@ def _llm_endpoint(model: str):
 
 def _ollama_note(log):
     from ragzoo.config import backend_settings
-    from ragzoo.stages.runtime import RUNTIME, where
-    if where(RUNTIME["cfg"]) == "local" and ":11434" in backend_settings(RUNTIME["cfg"])["base_url"]:
+    from ragzoo.stages.runtime import RUNTIME, run_target
+    if run_target(RUNTIME["cfg"]) == "local" and ":11434" in backend_settings(RUNTIME["cfg"])["base_url"]:
         log("[memory] note: Mem0/Graphiti prompts are long. Start Ollama with OLLAMA_CONTEXT_LENGTH=16384 "
             "(Ollama's default window cuts them off)")
 
@@ -87,7 +87,7 @@ def _messages(unit: Unit, first_speaker: str):
     return out
 
 
-def _progress(d, done: set):
+def _save_progress(d, done: set):
     (d / "done.json").write_text(json.dumps(sorted(done)))
 
 
@@ -100,12 +100,12 @@ def _save_failed(d, failed):
     (d / "failed.json").write_text(json.dumps(failed))
 
 
-def _load_fixes(d) -> dict:
+def _load_reshape_counts(d) -> dict:
     p = d / "reshaped.json"
     return json.loads(p.read_text()) if p.exists() else {}
 
 
-def _save_fixes(d, now: dict, before: dict) -> dict:
+def _save_reshape_counts(d, now: dict, before: dict) -> dict:
     tot = {k: before.get(k, 0) + now.get(k, 0) for k in set(before) | set(now)}
     (d / "reshaped.json").write_text(json.dumps(tot))
     return tot
@@ -117,7 +117,7 @@ def _load_progress(d) -> set:
 
 
 class _MemoryStoreEmbedder:
-    """The benchmark's embedder (any --embedder, any --on) behind the interface each package expects."""
+    """The benchmark's embedder (any --embedder, any --target) behind the interface each package expects."""
 
     def __init__(self, conf):
         from ragzoo.stages.embedders import build_embedder
@@ -150,7 +150,7 @@ def _salvage_items(s: str):
     return out
 
 
-def _fix_mem0_reply(text):
+def _normalize_mem0_reply(text):
     """Mem0 expects {"memory": [{"text": ...}, ...]}. Small local models often answer {"memory": ["fact", ...]}
     (Mem0 then crashes: 'str' object has no attribute 'get') or run out of tokens mid-list (Mem0 then drops the
     whole turn). This only rewrites the reply's shape; it never adds or changes a fact.
@@ -208,7 +208,7 @@ class Mem0:
         try:
             import mem0  # noqa: F401
         except ImportError:
-            return "needs the Mem0 package: py -3 -m pip install \"mem0ai[nlp]==2.2.1\" (then: py -3 -m spacy download en_core_web_sm)"
+            return "needs the Mem0 package: python -m pip install \"mem0ai[nlp]==2.2.1\" (then: python -m spacy download en_core_web_sm)"
         from ragzoo.stages.embedders import embedder_unavailable
         return embedder_unavailable(conf.get("embedder") or {"type": "fastembed"}, cfg)
 
@@ -217,9 +217,9 @@ class Mem0:
 
     def _client(self):
         key = str(self.dir)
-        if key in _OPEN:
-            self._fixes = _OPEN[key + "#fixes"]
-            return _OPEN[key]
+        if key in _open_clients:
+            self._reshape_counts = _open_clients[key + "#reshape_counts"]
+            return _open_clients[key]
         from mem0 import Memory
         from mem0.embeddings.base import EmbeddingBase
         url, api_key, name = _llm_endpoint(self.model)
@@ -245,12 +245,12 @@ class Mem0:
         })
         m.embedding_model = Emb()   # also used for entity linking
         if llm_thinks(self.model):
-            _no_thinking(m.llm.client)
+            _disable_reasoning(m.llm.client)
         raw = m.llm.generate_response
-        fixes = self._fixes = _OPEN[key + "#fixes"] = {}
+        fixes = self._reshape_counts = _open_clients[key + "#reshape_counts"] = {}
 
         def generate_response(*a, **kw):
-            reply, why = _fix_mem0_reply(raw(*a, **kw))
+            reply, why = _normalize_mem0_reply(raw(*a, **kw))
             if why:
                 fixes[why] = fixes.get(why, 0) + 1
             return reply
@@ -264,8 +264,8 @@ class Mem0:
                 for st in (self.mem.vector_store, getattr(self.mem, "_entity_store", None)):
                     if st is not None and getattr(st, "client", None) is not None:
                         st.client.close()
-        _OPEN[key] = m
-        _CLOSE[key] = Handle(m)
+        _open_clients[key] = m
+        _client_closers[key] = Handle(m)
         return m
 
     def build(self, units, log=None):
@@ -289,7 +289,7 @@ class Mem0:
         first = units[0].text.split(":", 1)[0] if units else ""
         log(f"[mem0] adding {len(todo)} of {len(units)} turns with {self.model} -> {self.dir}")
         t0, failed = time.time(), _load_failed(self.dir)
-        seen = _load_fixes(self.dir)   # counts from earlier (stopped) runs of this build
+        seen = _load_reshape_counts(self.dir)   # counts from earlier (stopped) runs of this build
         if done:
             log(f"[mem0] resuming: {len(done)} turns already stored")
         for i, u in enumerate(todo, 1):
@@ -298,21 +298,21 @@ class Mem0:
             tu = time.time()
             try:
                 m.add(_messages(u, first), user_id="conv", metadata=meta, prompt=prompt)
-            except Exception as e:   # Mem0's own benchmark logs a failed chunk and goes on; so do we, and count it
+            except Exception as e:   # Mem0's own benchmark logs a failed chunk and goes on; the benchmark does the same and counts it
                 failed.append(u.unit_id)
                 log(f"[mem0] turn {u.unit_id} failed ({type(e).__name__}: {str(e)[:120]}); skipped")
             done.add(u.unit_id)
-            _progress(self.dir, done)   # every turn: a stopped run keeps all it finished
+            _save_progress(self.dir, done)   # every turn: a stopped run keeps all it finished
             _save_failed(self.dir, failed)
-            _save_fixes(self.dir, self._fixes, seen)
+            _save_reshape_counts(self.dir, self._reshape_counts, seen)
             rate = (time.time() - t0) / i
-            nfix = sum(self._fixes.values())
+            nfix = sum(self._reshape_counts.values())
             log(f"[mem0] {i}/{len(todo)} {u.unit_id} took {time.time() - tu:.0f}s; avg {rate:.1f}s, "
                 f"~{rate * (len(todo) - i) / 60:.0f} min left" + (f", {len(failed)} failed" if failed else "")
                 + (f", {nfix} replies reshaped" if nfix else ""))
-        _progress(self.dir, done)
+        _save_progress(self.dir, done)
         _save_failed(self.dir, failed)
-        fixes = _save_fixes(self.dir, self._fixes, seen)
+        fixes = _save_reshape_counts(self.dir, self._reshape_counts, seen)
         n = len(m.get_all(filters={"user_id": "conv"}, top_k=100000).get("results", []))
         (self.dir / "stats.json").write_text(json.dumps({"turns": len(units), "memories": n, "failed_turns": len(failed),
                                                          "reshaped_replies": fixes}))
@@ -333,7 +333,7 @@ class Mem0:
         return out
 
 
-def _when(date_str):
+def _session_datetime(date_str):
     """Session date -> timezone-aware datetime (time of day kept when the dataset has it)."""
     import re
     from datetime import datetime, timezone
@@ -384,7 +384,7 @@ def _cap_replies(client, cap: int, stats: dict, cut_log=None, one_index: bool = 
     client.chat.completions.create = create
 
 
-def _no_thinking(client):
+def _disable_reasoning(client):
     """Ask the server for plain answers from a model that thinks first by default. The thinking counts against the
     reply cap, so with it a capped reply is often empty."""
     raw = client.chat.completions.create
@@ -395,8 +395,8 @@ def _no_thinking(client):
     client.chat.completions.create = create
 
 
-def _run(coro):
-    loop = _OPEN.setdefault("__loop__", asyncio.new_event_loop())
+def _run_async(coro):
+    loop = _open_clients.setdefault("__loop__", asyncio.new_event_loop())
     return loop.run_until_complete(coro)
 
 
@@ -432,7 +432,7 @@ class Graphiti:
             if conf.get("db", "relate") == "relate":
                 import relate  # noqa: F401
         except ImportError:
-            return "needs Graphiti: py -3 -m pip install \"graphiti-core[relate]==0.32.1\""
+            return "needs Graphiti: python -m pip install \"graphiti-core[relate]==0.32.1\""
         from ragzoo.stages.embedders import embedder_unavailable
         return embedder_unavailable(conf.get("embedder") or {"type": "fastembed"}, cfg)
 
@@ -441,9 +441,9 @@ class Graphiti:
 
     def _client(self):
         key = str(self.dir)
-        if key in _OPEN:
-            self._replies = _OPEN[key + "#replies"]
-            return _OPEN[key]
+        if key in _open_clients:
+            self._replies = _open_clients[key + "#replies"]
+            return _open_clients[key]
         from graphiti_core import Graphiti as G
         from graphiti_core.cross_encoder.client import CrossEncoderClient
         from graphiti_core.embedder.client import EmbedderClient
@@ -479,17 +479,17 @@ class Graphiti:
                                             temperature=self.temperature, max_tokens=self.max_tokens),
                                   max_tokens=self.max_tokens)
         if llm_thinks(self.model):
-            _no_thinking(llm.client)
-        self._replies = _OPEN[key + "#replies"] = {}
+            _disable_reasoning(llm.client)
+        self._replies = _open_clients[key + "#replies"] = {}
         _cap_replies(llm.client, self.max_tokens, self._replies, self.dir / "cut_replies.jsonl", self.one_episode_index)
         g = G(graph_driver=driver, embedder=Emb(), cross_encoder=Rerank(), llm_client=llm)
-        _run(g.build_indices_and_constraints())
+        _run_async(g.build_indices_and_constraints())
 
         class Handle:
             def close(self):
-                _run(g.close())
-        _OPEN[key] = g
-        _CLOSE[key] = Handle()
+                _run_async(g.close())
+        _open_clients[key] = g
+        _client_closers[key] = Handle()
         return g
 
     def build(self, units, log=None):
@@ -516,9 +516,9 @@ class Graphiti:
             tu, cut = time.time(), self._replies.get("capped", 0)
             self._replies["turn"] = u.unit_id
             try:
-                res = _run(g.add_episode(name=u.unit_id, episode_body=u.text, source=EpisodeType.message,
+                res = _run_async(g.add_episode(name=u.unit_id, episode_body=u.text, source=EpisodeType.message,
                                          source_description=f"conversation session {u.session_id}",
-                                         reference_time=_when(u.t_start), group_id="conv"))
+                                         reference_time=_session_datetime(u.t_start), group_id="conv"))
                 self.episodes[res.episode.uuid] = {"turn_ids": u.turn_ids, "session_id": u.session_id, "date": u.t_start or ""}
             except Exception as e:
                 failed.append(u.unit_id)
@@ -528,17 +528,17 @@ class Graphiti:
                 log(f"[graphiti] turn {u.unit_id}: {cut} replies cut off at {self.max_tokens} tokens")
             done.add(u.unit_id)
             epath.write_text(json.dumps(self.episodes))   # every turn: a stopped run keeps all it finished
-            _progress(self.dir, done)
+            _save_progress(self.dir, done)
             _save_failed(self.dir, failed)
             rate = (time.time() - t0) / i
             log(f"[graphiti] {i}/{len(todo)} {u.unit_id} took {time.time() - tu:.0f}s; avg {rate:.1f}s, "
                 f"~{rate * (len(todo) - i) / 60:.0f} min left" + (f", {len(failed)} failed" if failed else ""))
         epath.write_text(json.dumps(self.episodes))
-        _progress(self.dir, done)
+        _save_progress(self.dir, done)
         return self
 
     def search(self, query: str, k: int = 10, filters=None):
-        edges = _run(self._client().search(query, group_ids=["conv"] if self.group_filter else None, num_results=k))
+        edges = _run_async(self._client().search(query, group_ids=["conv"] if self.group_filter else None, num_results=k))
         out = []
         for r, e in enumerate(edges):
             src = [self.episodes[x] for x in (e.episodes or []) if x in self.episodes]

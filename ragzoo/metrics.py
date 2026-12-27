@@ -1,4 +1,4 @@
-"""Scorecard metrics. Retrieval metrics are turn-level, so chunkers of different sizes compare fairly:
+"""Metrics. Retrieval metrics are turn-level, so chunkers of different sizes compare fairly:
 a big chunk only gets credit for the gold turns it actually contains."""
 from __future__ import annotations
 
@@ -9,7 +9,11 @@ import string
 from collections import Counter
 
 KS = (1, 5, 10, 20)
-TOKEN_BUDGET = 1000   # words of context, roughly what a small generator prompt can hold
+WORD_BUDGET = 1000   # words of context, roughly what a small generator prompt can hold
+
+
+# Result records store two word-based metrics under their original names; reports show these labels instead.
+METRIC_LABELS = {"recall@1000tok": "recall@1000words", "context_tokens": "context_words"}
 
 
 def ideal_dcg(units, gold: set, k: int = 10) -> float:
@@ -55,15 +59,15 @@ def retrieval_metrics(ranked_units, gold_turns: list[str], gold_sessions: list[s
     dcg = sum(g / math.log2(i + 2) for i, g in enumerate(gains[:10]))
     ideal = ideal_dcg(all_units if all_units is not None else ranked_units, gold) or 1.0
     out["ndcg@10"] = min(1.0, dcg / ideal) if dcg else 0.0
-    # equal-budget recall: fill TOKEN_BUDGET words in rank order, so big and small chunks compete fairly
+    # equal-budget recall: fill WORD_BUDGET words in rank order, so big and small chunks compete fairly
     covered, used = set(), 0
     for u in ranked_units:
         t = len(u.index_text.split())
-        if used and used + t > TOKEN_BUDGET:
+        if used and used + t > WORD_BUDGET:
             break
         covered |= gold.intersection(u.turn_ids)
         used += t
-    out[f"recall@{TOKEN_BUDGET}tok"] = len(covered) / len(gold)
+    out[f"recall@{WORD_BUDGET}tok"] = len(covered) / len(gold)
     if gold_sessions and multi_session:
         got = {u.session_id for u in ranked_units[:10]}
         out["session_recall@10"] = len(got & set(gold_sessions)) / len(set(gold_sessions))

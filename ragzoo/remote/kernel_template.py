@@ -1,4 +1,4 @@
-# convo-rag-bench job, pushed by `zoo ... --on kaggle`.
+# convo-rag-bench job, pushed by `zoo ... --target kaggle`.
 # The code and config come from the private dataset __DATASET__ (attached to this notebook);
 # this file only says what to run. Results go to /kaggle/working/out; fetch them with `zoo remote pull`.
 
@@ -20,7 +20,7 @@ if found:
 else:   # Kaggle may have unpacked the zip into a folder
     src = glob.glob("/kaggle/input/**/ragzoo/remote/kaggle_job.py", recursive=True)
     if not src:
-        sys.exit("The ragzoo dataset is not attached to this notebook. Push the job again with `zoo ... --on kaggle`.")
+        sys.exit("The ragzoo dataset is not attached to this notebook. Push the job again with `zoo ... --target kaggle`.")
     shutil.copytree(src[0].rsplit("/ragzoo/", 1)[0], WORK, dirs_exist_ok=True)
 got = open(f"{WORK}/BUNDLE_HASH").read().strip()
 if got != BUNDLE:

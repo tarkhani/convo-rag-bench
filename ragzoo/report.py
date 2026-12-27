@@ -2,7 +2,7 @@
 
 Runs are only ranked against runs that answered the SAME questions (same dataset, question set, primary metric and
 judge). Inside a table every row is compared with the leader on the shared questions (paired bootstrap), so a lead
-that is within noise says so. Records from before the 2026-12-09 fixes (no key_version) are listed apart, unranked.
+that is within noise says so. Records of an older scoring version (no key_version) are listed apart, unranked.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import html
 import json
 import random
 
+from ragzoo.metrics import METRIC_LABELS
 from ragzoo.spec import display_name
 from ragzoo.stages.segmenters import describe as seg_describe
 
@@ -18,12 +19,15 @@ COLS = ["accuracy", "accuracy_answerable", "accuracy_unanswerable", "recall@1", 
         "hit@10", "recall@1000tok", "mrr", "ndcg@10", "session_recall@10", "recall@k", "context_tokens", "f1", "em",
         "abstain_correct"]
 
+# Older records use these wordings for why a run is not leaderboard-valid.
+REASON_LABELS = {"dirty git tree": "uncommitted changes", "not a git checkout": "no commit recorded"}
+
 
 def _fmt(v):
     if v is None:
         return ""
     if isinstance(v, float):
-        return f"{v:.3f}" if v <= 1.0 else f"{v:.0f}"
+        return f"{v + 1e-9:.3f}" if v <= 1.0 else f"{v:.0f}"
     return str(v)
 
 
@@ -72,9 +76,10 @@ def _row(r):
     return {"dataset": r["dataset"], "strategy": _name(r), "chunking": seg_describe(r["stages"].get("segmenter", {})),
             "tag": r["tag"], "n": r["n_questions"], "primary": r["primary_metric"],
             "score": r["metrics"].get(r["primary_metric"]), "ci95": f"{ci[0]:.3f}-{ci[1]:.3f}" if ci else "",
-            "vs_leader": "", **{c: r["metrics"].get(c) for c in COLS},
-            "p95_ms": (r.get("latency_ms") or {}).get("p95"), "where": (r.get("compute") or {}).get("where", "local"),
-            "valid": "yes" if r["validity"]["leaderboard_valid"] else "; ".join(r["validity"]["reasons"]) or "no",
+            "vs_leader": "", **{METRIC_LABELS.get(c, c): r["metrics"].get(c) for c in COLS},
+            "p95_ms": (r.get("latency_ms") or {}).get("p95"), "target": (r.get("compute") or {}).get("where", "local"),
+            "valid": "yes" if r["validity"]["leaderboard_valid"] else "no",
+            "validity_notes": "; ".join(REASON_LABELS.get(x, x) for x in r["validity"]["reasons"]),
             "run_id": r["run_id"]}
 
 
@@ -110,8 +115,8 @@ def tables(cfg, records):
     if legacy:
         rows = [_row(r) for r in sorted(legacy, key=lambda r: (r["dataset"], r["run_id"]))]
         for row in rows:
-            row["valid"] = "legacy (before the 2026-12-09 fixes)"
-        out.append(("Legacy runs: scored before the 2026-12-09 fixes. Not ranked; re-run to compare.", rows))
+            row.update(valid="no", validity_notes="older scoring version")
+        out.append(("Runs with an older scoring version: not ranked; re-run to compare.", rows))
     return out
 
 
@@ -134,8 +139,8 @@ def build(cfg, records) -> list:
         w.writerows(all_rows)
     intro = ("Runs are ranked only against runs on the same questions with the same metric and judge. `vs_leader` is "
              "the paired difference to the top row on those questions with a 95% bootstrap interval; `tie` means the "
-             "interval includes 0. Retrieval metrics are turn-level. `valid` says why a run is not leaderboard-valid "
-             "(a subset, a dirty or missing git checkout).")
+             "interval includes 0. Retrieval metrics are turn-level. `valid` means the full question set was run "
+             "from a committed checkout; `validity_notes` says what was missing.")
     md = ["# convo-rag-bench leaderboard", "", intro, ""]
     for title, rows in tbs:
         c = _cols(rows)
@@ -148,7 +153,7 @@ def build(cfg, records) -> list:
     for title, rows in tbs:
         c = _cols(rows)
         best = {k: max((r[k] for r in rows if isinstance(r.get(k), (int, float))), default=None)
-                for k in COLS if k != "context_tokens"}
+                for k in (METRIC_LABELS.get(c, c) for c in COLS) if k != "context_words"}
         th = "".join(f"<th>{html.escape(k)}</th>" for k in c)
         body = []
         for r in rows:

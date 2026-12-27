@@ -22,15 +22,15 @@ def placeholder(b: dict, url_key: str = "base_url") -> bool:
     return "POD_ID" in url or "YOUR-" in url
 
 
-def where(cfg: dict | None) -> str:
-    """local | kaggle | pod | api. Set by --on; inside a Kaggle notebook RAGZOO_WHERE=kaggle."""
+def run_target(cfg: dict | None) -> str:
+    """local | kaggle | pod | api. Set by --target; inside a Kaggle notebook RAGZOO_TARGET=kaggle."""
     import os
-    return os.environ.get("RAGZOO_WHERE") or (cfg or {}).get("where") or "local"
+    return os.environ.get("RAGZOO_TARGET") or (cfg or {}).get("target") or "local"
 
 
 def uses_endpoint(cfg: dict | None) -> bool:
     """pod / api: embeddings, reranking and LLM calls go to the backend server instead of running in-process."""
-    return where(cfg) in ("pod", "api")
+    return run_target(cfg) in ("pod", "api")
 
 
 _FE = {}
@@ -57,7 +57,7 @@ def inprocess_engine(kind: str, hf: str) -> tuple[str | None, str | None]:
     if importlib.util.find_spec("fastembed") is None:
         return None, "needs `pip install fastembed`"
     return None, (f"{hf} is not available in fastembed; needs `pip install sentence-transformers` (~2 GB with torch) "
-                  f"here, or run it with --on kaggle / --on pod")
+                  f"here, or run it with --target kaggle / --target pod")
 
 
 def st_device() -> str:

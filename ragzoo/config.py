@@ -13,7 +13,7 @@ DEFAULTS = {
     "backends": {"local": {"base_url": "http://localhost:11434/v1", "llm": "qwen2.5:1.5b-instruct", "api_key_env": None}},
     "compute": {"device": "auto"},
     "remote": {"kaggle": {"username": None, "kernel_slug": "ragzoo-run", "enable_gpu": True, "machine_shape": None,
-                          "llm": "qwen2.5:7b-instruct", "judge_model": "qwen2.5:14b-instruct"}},
+                          "llm": "qwen2.5:7b-instruct", "judge_model": "qwen2.5:14b-instruct", "command_timeout_min": 180}},
     "run": {"seed": 0, "temperature": 0, "timeout_s": 120, "max_tokens": 256},
     "paths": {"data": "data", "cache": "cache", "results": "results", "logs": "logs", "reports": "reports"},
 }

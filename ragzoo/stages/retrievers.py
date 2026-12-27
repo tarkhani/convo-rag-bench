@@ -45,7 +45,7 @@ class RRF:
 class Oracle:
     """Upper bound: the units that hold the gold evidence turns, in conversation order (needs gold evidence).
     Use it with one turn per chunk, so the answer model sees exactly the evidence."""
-    baseline = True
+    is_upper_bound = True   # does not rank anything, so it gets no retrieval metrics
     needs_gold = True
 
     def __init__(self, k: int = 50, depth: int = 50):

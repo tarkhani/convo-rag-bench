@@ -2,7 +2,7 @@
 
   none           pass-through (default when a strategy has no reranker stage)
   cross_encoder  a model by name (ragzoo/models.py). Runs with fastembed or sentence-transformers locally / on
-                 Kaggle, or on the backend's /rerank endpoint with --on pod | api.
+                 Kaggle, or on the backend's /rerank endpoint with --target pod | api.
   fastembed, endpoint: the engines behind cross_encoder; still accepted in old configs.
 """
 from __future__ import annotations
@@ -107,7 +107,7 @@ def _engine(conf: dict, cfg: dict):
 
 class CrossEncoderReranker:
     """cross_encoder: a reranker model by name ({model: minilm}, see ragzoo/models.py). Runs in-process
-    (fastembed, else sentence-transformers) locally / on Kaggle, or on the backend's /rerank with --on pod | api."""
+    (fastembed, else sentence-transformers) locally / on Kaggle, or on the backend's /rerank with --target pod | api."""
 
     def __new__(cls, **conf):
         from ragzoo.stages.runtime import RUNTIME

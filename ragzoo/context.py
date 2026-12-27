@@ -1,10 +1,10 @@
-"""Contextual retrieval (opt-in, --context): an LLM writes a short note for EVERY CHUNK of the chunking you chose
+"""Contextual retrieval (opt-in, --context): an LLM writes a short note for EVERY CHUNK of the chosen chunking
 (--chunk), situating it in its conversation, and the note is put in front of the chunk before indexing.
 
 Notes are built only when a run asks for them (or with `zoo context build`), saved in data/context/<dataset>/ as they
 are written, and reused. A note set is identified by dataset version + chunking + model + prompt, so every --chunk
 setting gets its own set. --context-llm picks the model (any name from `zoo list models`, an Ollama tag or a HF id);
---on decides where it runs.
+--target decides where it runs.
 """
 from __future__ import annotations
 
@@ -55,13 +55,12 @@ class ContextNotes:
     """Note store for one dataset + context config: data/context/<dataset>/<key>/notes.json (resumable)."""
 
     def __init__(self, cfg, dataset: str, data_version: str, conf: dict, segmenter: dict | None = None):
-        from ragzoo.spec import legacy_view
+        from ragzoo.compat import legacy_view
         self.cfg, self.conf = cfg, dict(conf)
         key = {"dataset": dataset, "data": data_version, "level": conf["type"], "turns": conf.get("turns"),
                "model": conf["model"], "prompt": conf.get("prompt", PROMPT_VERSION)}
-        if True:
-            seg = {k: v for k, v in legacy_view({"segmenter": segmenter})["segmenter"].items() if k != "header"}
-            key["segmenter"] = seg   # the metadata header doesn't change chunk text, so strategies share notes
+        # the metadata header doesn't change chunk text, so strategies share notes
+        key["segmenter"] = {k: v for k, v in legacy_view({"segmenter": segmenter})["segmenter"].items() if k != "header"}
         self.dir = cfg["paths"]["data"] / "context" / dataset / sha(key, 12)
         self.path = self.dir / "notes.json"
         self.notes = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
@@ -91,11 +90,8 @@ class ContextNotes:
             out.append((f"{cid}|{u.unit_id}", CHUNK.format(doc=when + doc, part=u.text)))
         return out
 
-    def scope_of(self, cid, unit, sessions_by_id=None):
-        return f"{cid}|{unit.unit_id}"
-
     def build(self, todo, log=None):
-        """Write the missing notes with the chosen model (where: --on). Saves as it goes, so it can resume."""
+        """Write the missing notes with the chosen model (where: --target). Saves as it goes, so it can resume."""
         if log is None:
             from ragzoo.runner import stamp as log
         todo = [(k, p) for k, p in todo if k not in self.notes]
@@ -128,10 +124,9 @@ class ContextNotes:
         self.save()
         return done
 
-    def apply(self, cid, units, sessions):
-        by_id = {s.session_id: s for s in sessions}
+    def apply(self, cid, units):
         for u in units:
-            u.context = self.notes.get(self.scope_of(cid, u, by_id), "")
+            u.context = self.notes.get(f"{cid}|{u.unit_id}", "")
         return units
 
 

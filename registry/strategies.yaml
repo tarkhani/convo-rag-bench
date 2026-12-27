@@ -13,11 +13,11 @@
 #   retriever: single | rrf (needs index: hybrid)
 #   reranker:  none | cross_encoder {model: <name>}  (optional stage)               pick with --reranker
 #   generator: none (retrieval-only metrics) | llm {model: <name>}                    pick with --llm
-#              answer settings are flags too: --top-n --prompt --dates --evidence-tokens --answer-tokens
-#   Models are named, not tied to a place: `zoo list models`. Where they run is only --on local|kaggle|pod|api.
+#              answer settings are flags too: --top-n --prompt --dates --evidence-words --answer-tokens
+#   Models are named, not tied to a place: `zoo list models`. Where they run is only --target local|kaggle|pod|api.
 strategies:
   - id: bm25-baseline
-    description: Strict 256-word cuts (ignores turns), BM25 keyword search, top 10. The baseline to beat.
+    description: Strict 256-word cuts (ignores turns), BM25 keyword search, top 10. The keyword-search baseline.
     stages:
       segmenter: {type: fixed_words, chunk_size: 256, overlap: 32}
       index:     {type: bm25, k1: 1.5, b: 0.75, stopwords: true}
@@ -28,7 +28,7 @@ strategies:
     status: active
 
   - id: dense
-    description: Full-turn ~256-word chunks, embedding (meaning) search only. Default model bge-small (pick with --embedder).
+    description: Full-turn ~256-word chunks, embedding search only. Default model bge-small (pick with --embedder).
     stages:
       segmenter: {type: turn_pack, chunk_size: 256, overlap: 32, header: true}
       index:     {type: dense, embedder: {model: bge-small}}
@@ -88,10 +88,10 @@ strategies:
       llm:       {generator: {type: llm, max_evidence_tokens: 2000}}
     status: active
 
-  # ---- Baseline: the answer model with perfect retrieval, to read every other row against (needs an LLM, e.g. --llm). ----
+  # ---- Upper bound: the answer model with perfect retrieval, to compare every other row with (needs an LLM, e.g. --llm). ----
   - id: oracle
     description: >-
-      Baseline (upper bound). The answer model gets exactly the gold evidence turns (from the dataset's own annotations), in order. What the answer
+      Upper bound. The answer model gets exactly the gold evidence turns (from the dataset's own annotations), in order. What the answer
       model and judge can reach with perfect retrieval. Questions without gold evidence get no excerpts.
     stages:
       segmenter: {type: turn_window, turns: 1, header: true}

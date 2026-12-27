@@ -7,11 +7,11 @@ import os
 import pickle
 import platform
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from ragzoo import __version__, registry, stages
-from ragzoo.stages.runtime import where as stages_where
+from ragzoo import __version__, stages
+from ragzoo.stages.runtime import run_target
 from ragzoo.config import backend_settings
 from ragzoo.device import summary as device_summary
 from ragzoo.datasets import adapter_for
@@ -22,7 +22,7 @@ from ragzoo.util import git_state, read_jsonl, sha, write_jsonl
 
 # Bump when a metric or the way answers are scored changes: old results stop counting as done.
 SCORING_VERSION = 2
-KEY_VERSION = 2   # records from before 2026-12-09 have no key_version: shown as legacy, never ranked
+KEY_VERSION = 2   # records without a key_version come from scoring version 1: listed apart, never ranked
 
 REQUIRED = ["run_id", "job_key", "tag", "strategy", "dataset", "data_version", "limit", "n_questions",
             "stages", "metrics", "primary_metric", "per_group", "validity", "created"]
@@ -76,8 +76,7 @@ def done_index(cfg) -> dict[str, dict]:
 def default_llm(cfg) -> str:
     """The answer model used when a run doesn't pick one with --llm: depends on where it runs (config.yaml)."""
     from ragzoo.models import llm_short
-    from ragzoo.stages.runtime import where
-    if where(cfg) == "kaggle" and not os.environ.get("RAGZOO_WHERE"):
+    if run_target(cfg) == "kaggle" and not os.environ.get("RAGZOO_TARGET"):
         return llm_short(cfg["remote"]["kaggle"]["llm"])
     return llm_short(backend_settings(cfg)["llm"])
 
@@ -115,7 +114,7 @@ def plan(cfg, datasets, strategies, overrides=None, sweep=None, limit=None, seed
                 if j.key in seen:
                     continue
                 # planning a Kaggle job locally: the notebook installs what it needs, so ignore what is missing here
-                remote_plan = stages_where(cfg) == "kaggle" and not os.environ.get("RAGZOO_WHERE")
+                remote_plan = run_target(cfg) == "kaggle" and not os.environ.get("RAGZOO_TARGET")
                 reason = None if remote_plan else stages.unavailable_reason(spec.stages, cfg)
                 if reason:
                     j.status, j.reason = "skip", reason
@@ -137,7 +136,7 @@ class IndexCache:
         self.cfg = cfg
 
     def get_or_build(self, dataset, dv, corpus_id, sessions, spec: Spec):
-        from ragzoo.spec import legacy_view
+        from ragzoo.compat import legacy_view
         ing = legacy_view({k: spec.stages[k] for k in stages.INGESTION_STAGES if k in spec.stages})
         if spec.stages["index"].get("type") == "graphiti":
             ing["memory"] = spec.behaviour["memory"]   # package and reply cap: not in the stage settings
@@ -151,7 +150,7 @@ class IndexCache:
             from ragzoo.context import ContextNotes
             notes = ContextNotes(self.cfg, dataset, dv, cconf, spec.stages["segmenter"])
             notes.build(notes.scopes(corpus_id, sessions, units))
-            notes.apply(corpus_id, units, sessions)
+            notes.apply(corpus_id, units)
         idx = stages.build("index", spec.stages["index"]).build(units)
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "wb") as f:
@@ -232,7 +231,7 @@ def run_job(cfg, job: Job, allow_large=False, log=stamp) -> dict:
         built += not hit
     index_s = time.perf_counter() - t0
 
-    items, primary = [], ("f1" if getattr(retriever, "baseline", False) else "recall@10")
+    items, primary = [], ("f1" if getattr(retriever, "is_upper_bound", False) else "recall@10")
     tq = time.perf_counter()
     for qi, q in enumerate(qs, 1):
         if qi in (1, 5) or qi % 25 == 0 or qi == len(qs):
@@ -246,7 +245,7 @@ def run_job(cfg, job: Job, allow_large=False, log=stamp) -> dict:
         cached = (getattr(gen, "usage", None) or {}).get("cached", 0) > n_cached
         lat = (time.perf_counter() - t) * 1000
         m = {}
-        if q.evidence and not getattr(retriever, "baseline", False):   # baselines do not rank anything
+        if q.evidence and not getattr(retriever, "is_upper_bound", False):
             m.update(retrieval_metrics(ranked, q.evidence, q.evidence_sessions, k_used,
                                        all_units=indexes[q.corpus_id].units,
                                        multi_session=len(corpora[q.corpus_id]) > 1))
@@ -281,9 +280,9 @@ def run_job(cfg, job: Job, allow_large=False, log=stamp) -> dict:
         validity.append(f"subset: {len(qs)} of {n_all} questions" + (f" (conv {','.join(job.convs)})" if job.convs else ""))
     g = git_state()
     if g["dirty"]:
-        validity.append("dirty git tree")
+        validity.append("uncommitted changes")
     if g["commit"] is None:
-        validity.append("not a git checkout")
+        validity.append("no commit recorded")
     rec = {
         "run_id": run_id, "job_key": job.key, "tag": spec.tag, "name": spec.name,
         "strategy": spec.strategy, "variant": spec.variant, "overrides": spec.overrides,
@@ -302,7 +301,7 @@ def run_job(cfg, job: Job, allow_large=False, log=stamp) -> dict:
         "index": {"built": built, "reused": reused, "seconds": round(index_s, 2)},
         "wall_s": round(time.perf_counter() - t0, 2),
         "harness": {"ragzoo": __version__, "python": platform.python_version()},
-        "compute": {"where": stages_where(cfg), **device_summary(cfg.get("compute", {}).get("device", "auto"))},
+        "compute": {"where": run_target(cfg), **device_summary(cfg.get("compute", {}).get("device", "auto"))},
         "git": g,
         "validity": {"leaderboard_valid": not validity, "reasons": validity},
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),

@@ -16,7 +16,7 @@ conversation → chunks → index → search → (rerank) → (LLM answer) → (
   This needs no LLM.
 - **Answer scores:** with `--llm` a model answers from what was found, and with `--judge` a second model marks the answers.
 - **Repeat runs:** finished jobs are skipped. Changed settings count as a new job, so old and new results never mix.
-- **Execution:** local by default. Add `--on kaggle` to run the same job on a free GPU.
+- **Execution:** local by default. Add `--target kaggle` to run the same job on a free GPU.
 
 ## Install
 
@@ -47,7 +47,7 @@ Then open `reports/leaderboard.html` to compare runs.
 ```
 python -m pip install -e ".[kaggle]"
 zoo remote setup
-zoo run -d locomo -s hybrid-rerank~llm --llm qwen2.5-7b --judge --on kaggle
+zoo run -d locomo -s hybrid-rerank~llm --llm qwen2.5-7b --judge --target kaggle
 ```
 
 **With a custom dataset:** write the conversations and questions to a JSONL file like
@@ -69,8 +69,9 @@ zoo run -d conversations.jsonl -s bm25-baseline -s hybrid-rerank
 | `zep` | Zep's Graphiti: an LLM builds a graph of dated facts, then searches it |
 | `oracle` | not a search method: the answer model gets exactly the right messages, as an upper bound |
 
-Add `--llm qwen2.5-7b` to any strategy to have a model answer the questions. Mem0 and Zep are slow to build because they
-call an LLM for every message, so start with one conversation (`--conv conv-26`).
+Add `--llm qwen2.5-7b` to any strategy to have a model answer the questions. `hybrid-rerank~llm` is
+`hybrid-rerank` with answering turned on. Mem0 and Zep are slow to build because they call an LLM for every message,
+so start with one conversation (`--conversation conv-26`).
 
 ## Results
 
@@ -100,8 +101,8 @@ call an LLM for every message, so start with one conversation (`--conv conv-26`)
 | `zep~llm` | qwen3.6-35b | 0.452 (tie) | 0.528 | 127 |
 | `zep~llm` | qwen2.5-7b | 0.387 | 0.560 | 124 |
 
-All scores of these runs: [view the leaderboard page](https://htmlpreview.github.io/?https://github.com/tarkhani/convo-rag-bench/blob/main/results_public/leaderboard.html),
-or get the files: [HTML](results_public/leaderboard.html) (download and open it), [CSV](results_public/leaderboard.csv).
+All scores of these runs: [view the leaderboard page](https://htmlpreview.github.io/?https://github.com/tarkhani/convo-rag-bench/blob/main/published_results/leaderboard.html),
+or get the files: [HTML](published_results/leaderboard.html) (download and open it), [CSV](published_results/leaderboard.csv).
 
 How to read these:
 

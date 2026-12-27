@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 _WORD = re.compile(r"\w+", re.UNICODE)
 
 
-def n_tokens(text: str) -> int:
+def count_words(text: str) -> int:
     """Cheap token count: whitespace words. Close enough for sizing chunks and budgets."""
     return len(text.split())
 
@@ -105,7 +105,7 @@ def read_jsonl(path: Path):
 
 def post_json(url: str, body: dict, api_key: str | None = None, timeout: float = 120, retries: int = 3) -> dict:
     """POST JSON to a model server and return the parsed reply. Retries timeouts, dropped connections, 429 and 5xx
-    (a long run should not die on one hiccup); a server that is not there fails at once with a readable message."""
+    (a long run should survive one transient error); a server that is not there fails at once with a readable message."""
     import time
     import urllib.error
     import urllib.request

@@ -89,14 +89,14 @@ def doctor(cfg):
     print(f"  -> embeddings/reranker will run on: {use}")
     if not [p for p in GPU_PROVIDERS if p in av]:
         if nv:
-            print("  tip: NVIDIA GPU found. For GPU embeddings:  py -3 -m pip uninstall -y onnxruntime  then  "
-                  "py -3 -m pip install onnxruntime-directml   (or onnxruntime-gpu if you have CUDA 12 + cuDNN 9)")
+            print("  tip: NVIDIA GPU found. For GPU embeddings:  python -m pip uninstall -y onnxruntime  then  "
+                  "python -m pip install onnxruntime-directml   (or onnxruntime-gpu if you have CUDA 12 + cuDNN 9)")
         elif win and any(k in " ".join(win).lower() for k in ("nvidia", "amd", "radeon", "intel arc", "intel(r) arc")):
-            print("  tip: for GPU embeddings on Windows:  py -3 -m pip uninstall -y onnxruntime  then  py -3 -m pip install onnxruntime-directml")
+            print("  tip: for GPU embeddings on Windows:  python -m pip uninstall -y onnxruntime  then  python -m pip install onnxruntime-directml")
         else:
-            print("  no usable GPU for ONNX here; CPU it is (or run on Kaggle:  zoo run ... --on kaggle)")
+            print("  no usable GPU for ONNX here; using the CPU (or run on Kaggle:  zoo run ... --target kaggle)")
     ps = ollama_ps()
     if ps is None:
         print("Ollama: not reachable at localhost:11434")
     else:
-        print("Ollama: running. Loaded models: " + (", ".join(f"{m['model']} ({int((m['gpu_share'] or 0) * 100)}% on GPU)" for m in ps) or "none right now"))
+        print("Ollama: running. Loaded models: " + (", ".join(f"{m['model']} ({int((m['gpu_share'] or 0) * 100)}% on GPU)" for m in ps) or "none"))

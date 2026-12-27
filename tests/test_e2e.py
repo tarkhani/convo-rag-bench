@@ -1,20 +1,15 @@
 """End to end, offline: the runner, judge, baselines, resume and leaderboard against the mock LLM server."""
-import sys
 import threading
 from http.server import HTTPServer
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tests"))
-
 
 @pytest.fixture()
 def cfg(tmp_path):
     import mock_llm
-    srv = HTTPServer(("127.0.0.1", 0), mock_llm.H)
+    srv = HTTPServer(("127.0.0.1", 0), mock_llm.MockLLMHandler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     from ragzoo.config import load_config
     c = load_config()
@@ -51,20 +46,20 @@ def test_run_judge_resume_and_report(cfg):
     assert "ranked by accuracy" in md and "ranked by recall@10" in md and "leader" in md
 
 
-def test_judge_check_roundtrip(cfg, tmp_path):
+def test_judge_agreement_roundtrip(cfg, tmp_path):
     import csv
-    from ragzoo import judgecheck, runner
+    from ragzoo import judge_agreement, runner
     rec = runner.run_job(cfg, _plan(cfg, ["bm25-baseline~llm"])[0], log=lambda *a: None)
-    out = judgecheck.sample(cfg, [rec["run_id"]], n=8)
+    out = judge_agreement.sample(cfg, [rec["run_id"]], n=8)
     rows = list(csv.DictReader(open(out, encoding="utf-8")))
     assert 0 < len(rows) <= 8
     for r in rows:
-        r["human"] = r["judge"]          # people agree with every verdict
+        r["human"] = r["judge"]          # the labeller agrees with every verdict
     with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=judgecheck.FIELDS)
+        w = csv.DictWriter(f, fieldnames=judge_agreement.FIELDS)
         w.writeheader()
         w.writerows(rows)
-    assert judgecheck.agree(out)["agreement"] == 1.0
+    assert judge_agreement.evaluate(out)["agreement"] == 1.0
 
 
 def test_judge_runs_after_all_answers(cfg, monkeypatch):
@@ -100,9 +95,9 @@ def test_pull_keeps_forced_rerun_once(cfg, monkeypatch):
     assert runner.latest_records(cfg)[0]["run_id"] == "rerun"
 
 
-def test_wait_survives_a_network_blip(cfg, monkeypatch):
+def test_wait_survives_a_network_error(cfg, monkeypatch):
     from ragzoo.remote import kaggle
-    replies, pulled = iter([ConnectionError("blip"), "running", ConnectionError("blip"), "complete"]), []
+    replies, pulled = iter([ConnectionError("network error"), "running", ConnectionError("network error"), "complete"]), []
 
     def status(_):
         r = next(replies)
@@ -118,11 +113,9 @@ def test_wait_survives_a_network_blip(cfg, monkeypatch):
 def test_remote_batch_collects_every_command(tmp_path, monkeypatch):
     from ragzoo import cli
     from ragzoo.remote import kaggle
-    f, sent, submit = tmp_path / "jobs.txt", [], kaggle.submit
+    f, sent = tmp_path / "jobs.txt", []
 
     def fake(cfg, args, models, wait=True):   # collecting is the real code; only the push is replaced
-        if kaggle.COLLECT is not None:
-            return submit(cfg, args, models, wait)
         sent.append((args, models, cfg["remote"]["kaggle"]["command_timeout_min"]))
     monkeypatch.setattr(kaggle, "submit", fake)
     f.write_text("# comment\nrun -d example -s bm25-baseline --limit 7 --seed 991\n"

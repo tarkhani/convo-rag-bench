@@ -13,6 +13,6 @@ Custom conversations need no code: see [Custom datasets](usage.md#custom-dataset
   planner explain skips. A new model only needs a line in `ragzoo/models.py` (or just pass its Hugging Face id).
 - **A strategy**: an entry (or a variant) in `registry/strategies.yaml`. Never rename an id once it has results.
 
-## Not implemented
+## Limitations
 
-Self-query date/speaker filters and time-aware retrieval.
+The built-in search does not filter by date or speaker and does not rank by time.

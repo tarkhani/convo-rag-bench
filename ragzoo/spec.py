@@ -4,57 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ragzoo import registry
+from ragzoo.compat import canonical, legacy_view
 from ragzoo.util import deep_merge, set_dotted, sha
 
 SPEC_VERSION = 2   # bump when a stage implementation changes its behaviour (2: prompts and package pins in the tag)
-
-# Presets that were removed in favour of flags: what to type instead.
-REMOVED = {
-    "static": "Use --embedder wordllama.", "minilm": "Use --embedder minilm.", "tiny": "Use --reranker jina-tiny.",
-    "pod": "Models no longer decide where they run: pick models with --embedder/--reranker/--llm and run with --on pod.",
-    "pod-llm": "Use -s hybrid-rerank~llm --on pod.",
-    "llm-strict": "Use ~llm --prompt strict --answer-tokens 48.",
-    "llm-top5": "Use ~llm --top-n 5 --evidence-tokens 1200.",
-    "llm-dates": "Use ~llm --dates on.",
-    "llm-best": "Use ~llm --dates on --top-n 5 --prompt strict --answer-tokens 48 --evidence-tokens 1200.",
-    "chunking": "Chunking is picked with --chunk, e.g. --chunk turns:3 or --chunk fullturn:256 (zoo list chunkers).",
-}
-
-# Renamed component types: old -> new. Old names keep working; tags are computed on the old names so results
-# and caches from before the rename stay valid (no re-runs).
-TYPE_ALIASES = {"segmenter": {"fixed_tokens": "turn_pack", "turns": "single_turn"}}
-
-
-def _map_types(stages: dict, mapping_for) -> dict:
-    out = {}
-    for st, conf in stages.items():
-        conf = dict(conf)
-        m = mapping_for(st)
-        if conf.get("type") in m:
-            conf["type"] = m[conf["type"]]
-        out[st] = conf
-    return out
-
-
-def _map_models(stages: dict, emb, rr) -> dict:
-    out = dict(stages)
-    if isinstance(out.get("index"), dict) and isinstance(out["index"].get("embedder"), dict):
-        out["index"] = {**out["index"], "embedder": emb(out["index"]["embedder"])}
-    if isinstance(out.get("reranker"), dict):
-        out["reranker"] = rr(out["reranker"])
-    return out
-
-
-def canonical(stages: dict) -> dict:
-    from ragzoo import models as M
-    return _map_models(_map_types(stages, lambda st: TYPE_ALIASES.get(st, {})), M.embedder_to_new, M.reranker_to_new)
-
-
-def legacy_view(stages: dict) -> dict:
-    """The form tags are hashed on: old type names and engine-specific model configs, so old results keep their tags."""
-    from ragzoo import models as M
-    out = _map_types(stages, lambda st: {v: k for k, v in TYPE_ALIASES.get(st, {}).items()})
-    return _map_models(out, M.embedder_to_legacy, M.reranker_to_legacy)
 
 
 @dataclass
@@ -105,11 +58,11 @@ def behaviour(stages: dict) -> dict:
         out["context_prompt"] = sha(CHUNK)
     ix = (stages.get("index") or {}).get("type")
     if ix in ("mem0", "graphiti"):
-        from ragzoo.stages import memory as MM
-        out["memory"] = ({"package": MM.MEM0_PACKAGE, "instruction": sha(MM.MEM0_INSTRUCTION),
-                          "reshaper": MM.RESHAPER_VERSION} if ix == "mem0" else
-                         {"package": MM.GRAPHITI_PACKAGE,
-                          "max_tokens_every_call": stages["index"].get("max_tokens", MM.GRAPHITI_MAX_TOKENS),
+        from ragzoo.stages import memory
+        out["memory"] = ({"package": memory.MEM0_PACKAGE, "instruction": sha(memory.MEM0_INSTRUCTION),
+                          "reshaper": memory.RESHAPER_VERSION} if ix == "mem0" else
+                         {"package": memory.GRAPHITI_PACKAGE,
+                          "max_tokens_every_call": stages["index"].get("max_tokens", memory.GRAPHITI_MAX_TOKENS),
                           "one_episode_index": stages["index"].get("one_episode_index", True)})
         from ragzoo.models import llm_thinks
         if llm_thinks(stages["index"].get("model")):   # only added for these models: older tags stay as they are
@@ -122,13 +75,10 @@ def resolve(ref: str, overrides: dict | None = None, lenient: bool = False) -> S
     entry = registry.get("strategies", sid)
     stages = entry["stages"]
     if variant:
-        variant = entry.get("variant_aliases", {}).get(variant, variant)
-    if variant:
         variants = entry.get("variants", {})
         if variant not in variants:
-            hint = REMOVED.get(variant) or REMOVED["chunking"]
-            hint = f"\n'~{variant}' was removed. {hint}"
-            raise SystemExit(f"strategy {sid} has no variant '{variant}'. Variants: {', '.join(variants) or 'none'}{hint}")
+            raise SystemExit(f"strategy {sid} has no variant '{variant}'. Variants: {', '.join(variants) or 'none'}. "
+                             f"Chunking, models and answer settings are flags: see --chunk, --embedder, --reranker, --llm.")
         stages = deep_merge(stages, variants[variant])
     stages = deep_merge(stages, {})
     from ragzoo.stages import OPTIONAL
@@ -190,7 +140,7 @@ def _hash_to_variant(sid: str) -> dict:
 
 def display_name(name: str, tag: str | None = None, stages: dict | None = None) -> str:
     """Current name for a stored run: by its settings when they match a registry variant (so a run whose settings
-    later became a named variant shows that name), else the stored name with old variant names updated."""
+    later became a named variant shows that name), else the stored name."""
     sid = name.split("~")[0].split(" ")[0]
     if tag and "@" in tag and " " not in name:
         hit = _hash_to_variant(sid).get(tag.split("@")[1])
@@ -204,9 +154,7 @@ def display_name(name: str, tag: str | None = None, stages: dict | None = None) 
         entry = registry.get("strategies", sid)
     except SystemExit:
         return name
-    aliases = entry.get("variant_aliases", {})
-    new = aliases.get(var, var)
-    if new and new not in entry.get("variants", {}) and stages:
+    if var and var not in entry.get("variants", {}) and stages:
         # a removed preset: name it by what differs from the strategy's base, the way the flags would
         base, cur = resolve(sid).stages, canonical(stages)
         diff = {st for st in ("index", "reranker", "context") if cur.get(st) != base.get(st)}
@@ -218,7 +166,7 @@ def display_name(name: str, tag: str | None = None, stages: dict | None = None) 
         if cur.get("generator") != base.get("generator"):
             diff |= {"generator", "answer"}
         return f"{sid}{model_labels(cur, only=diff)}{sp}{tail}"
-    return f"{sid}{'~' + new if new else ''}{sp}{tail}"
+    return f"{sid}{'~' + var if var else ''}{sp}{tail}"
 
 
 def model_labels(stages: dict, only=None) -> str:
@@ -254,7 +202,7 @@ def model_labels(stages: dict, only=None) -> str:
     return "".join(" " + x for x in out)
 
 
-ANSWER_LABELS = {"top_n": "top_n", "prompt": "prompt", "max_evidence_tokens": "evidence_tokens", "max_tokens": "answer_tokens"}
+ANSWER_LABELS = {"top_n": "top_n", "prompt": "prompt", "max_evidence_tokens": "evidence_words", "max_tokens": "answer_tokens"}
 
 
 def _group(key: str) -> str:

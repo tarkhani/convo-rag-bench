@@ -4,21 +4,32 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ragzoo"
-version = "0.2.0"
+dynamic = ["version"]
 description = "Compare retrieval strategies for questions over long multi-session conversations and meetings"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"
+authors = [{name = "convo-rag-bench contributors"}]
+keywords = ["rag", "retrieval", "benchmark", "conversational-memory", "locomo", "bm25", "reranking"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = ["PyYAML>=6"]
 
 [project.optional-dependencies]
 dense = ["numpy>=1.24", "fastembed>=0.4", "onnxruntime>=1.17"]
-static = ["wordllama>=0.3"]
+wordllama = ["wordllama>=0.3"]
 kaggle = ["kaggle>=1.7.4", "six"]
 memory = ["mem0ai[nlp]==2.2.1", "graphiti-core[relate]==0.32.1"]
-gpu = ["sentence-transformers>=3"]
-all = ["ragzoo[dense,static,kaggle]"]
+sentence-transformers = ["sentence-transformers>=3"]
+all = ["ragzoo[dense,wordllama,kaggle,memory,sentence-transformers]"]
 dev = ["pytest>=8"]
+
+[project.urls]
+Repository = "https://github.com/tarkhani/convo-rag-bench"
+Issues = "https://github.com/tarkhani/convo-rag-bench/issues"
 
 [project.scripts]
 zoo = "ragzoo.cli:main"
@@ -27,5 +38,9 @@ zoo = "ragzoo.cli:main"
 # The registry, custom_datasets and config.yaml live next to the package: install from a clone with `pip install -e .`
 packages = ["ragzoo", "ragzoo.datasets", "ragzoo.stages", "ragzoo.remote"]
 
+[tool.setuptools.dynamic]
+version = {attr = "ragzoo.__version__"}
+
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]

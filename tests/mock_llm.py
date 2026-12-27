@@ -40,7 +40,7 @@ def _fill(sc, words, defs, depth=0):
     return " ".join(words[:2])
 
 
-class H(BaseHTTPRequestHandler):
+class MockLLMHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path.endswith("/embeddings"):
@@ -60,7 +60,7 @@ class H(BaseHTTPRequestHandler):
                 new = prompt.split("## New Messages", 1)[1].split("## ", 1)[0]
                 lines = [l.strip() for l in new.splitlines() if ":" in l]
                 facts = [l.split(":", 1)[1].strip()[:200] for l in lines]
-                kind = len(prompt) % 3 if os.environ.get("MOCK_MESSY") else 2   # MOCK_MESSY: reply like a small model
+                kind = len(prompt) % 3 if os.environ.get("MOCK_MALFORMED_REPLIES") else 2   # MOCK_MALFORMED_REPLIES: reply like a small model
                 if kind == 0:     # facts as plain strings
                     text = json.dumps({"memory": facts})
                 elif kind == 1:   # cut off by the token limit
@@ -85,4 +85,4 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8765), H).serve_forever()
+    HTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8765), MockLLMHandler).serve_forever()

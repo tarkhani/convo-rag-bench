@@ -141,7 +141,7 @@ def entries() -> dict[str, dict]:
                 n = "? (file has errors: run it with -d to see them)"
         out[p.stem] = {"id": p.stem, "name": f"custom dataset: {p.parent.name}/{p.name}", "adapter": "custom",
                        "path": str(p), "download_mb": round(p.stat().st_size / 2**20, 1), "questions": n,
-                       "local_ok": True, "status": "active"}
+                       "status": "active"}
     return out
 
 

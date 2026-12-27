@@ -7,7 +7,8 @@
 On Windows `py -3` works in place of `python`, and `zoo.bat` runs the benchmark without installing.
 BM25 alone needs only `PyYAML` (`pip install -e .`). Dense, hybrid and reranker strategies add `fastembed` (CPU ONNX,
 ~60 MB) and download small models on first use (bge-small 67 MB, MiniLM reranker 80 MB). Peak RAM stays under ~700 MB.
-Extras: `pip install -e ".[dense]"`, `".[kaggle]"`, `".[memory]"` (Mem0 + Graphiti), `".[all]"`, `".[dev]"` (tests).
+Extras: `pip install -e ".[dense]"`, `".[kaggle]"`, `".[memory]"` (Mem0 + Graphiti), `".[wordllama]"`, `".[sentence-transformers]"` (installs torch),
+`".[all]"` (all of these), `".[dev]"` (tests).
 
 Settings for one machine (for example `compute: {device: cpu}` when the GPU driver misbehaves) go in
 `config.local.yaml` next to `config.yaml`. It is read after `config.yaml` and is not committed.
@@ -16,12 +17,12 @@ Tests: `python -m pytest` (offline, under a minute, uses the mock LLM in `tests/
 
 ## Inspecting datasets
 
-Raw files are in `data\<dataset>\` (e.g. `data\locomo\locomo10.json`, `data\qmsum\val.jsonl`).
+Raw files are in `data/<dataset>/` (e.g. `data/locomo/locomo10.json`, `data/qmsum/val.jsonl`).
 ```
 zoo browse locomo                      # size, question types, conversation ids
-zoo browse locomo --html               # opens reports\datasets\locomo.html: pick a question, evidence turns are highlighted
-zoo browse locomo --type temporal -n 3 # a few questions printed with their evidence turns in context
-zoo browse locomo --q conv-26-q0       # one question
+zoo browse locomo --html               # opens reports/datasets/locomo.html: pick a question, evidence turns are highlighted
+zoo browse locomo --question-type temporal -n 3   # a few questions printed with their evidence turns in context
+zoo browse locomo --question conv-26-q0            # one question
 ```
 
 ## Common commands
@@ -32,12 +33,12 @@ zoo run -d locomo -s bm25-baseline --limit 200
 zoo run -d locomo -s bm25-baseline --chunk turns:1 --limit 200  # pick the chunking (1 turn per chunk)
 zoo run -d locomo -s bm25-baseline --set segmenter.chunk_size=512 --set retriever.k=5
 zoo run -d locomo -s bm25-baseline --sweep segmenter.chunk_size=128,256,512
-zoo run -d locomo -s bm25-baseline --type temporal --type multi-hop   # only some question types
-zoo sweep quick --dry-run                  # show the job plan, then drop --dry-run to run it
+zoo run -d locomo -s bm25-baseline --question-type temporal --question-type multi-hop   # only some question types
+zoo sweep bm25-parameters --dry-run        # show the job plan, then drop --dry-run to run it
 zoo show bm25-baseline --chunk turns:3     # full resolved config + tag
 zoo inspect <run_id> --misses              # questions where retrieval missed the gold turns
 ```
-(`zoo` is `zoo.bat`, which runs `py -3 -m ragzoo`; elsewhere use `python -m ragzoo ...`.)
+`zoo` is installed by `pip install -e .`. Without installing, use `python -m ragzoo ...`, or `zoo.bat` on Windows.
 
 Datasets download on first use into `data/`. `longmemeval-s` (278 MB) needs `--allow-large`.
 Finished jobs are skipped on re-run (use `--force`), indexes are cached in `cache/`, LLM calls in `cache/responses.sqlite`.
@@ -50,15 +51,14 @@ per-question logs: `logs/<run_id>/items.jsonl`.
 Write the conversations and questions to a JSONL file, one conversation per line, and pass the file to `-d`:
 
 ```
-zoo run -d path\to\conversations.jsonl -s bm25-baseline -s hybrid-rerank          # checks the file, then runs
-zoo run -d conversations -s hybrid-rerank~llm --llm qwen2.5-7b --judge --on kaggle  # later: by name, locally or on Kaggle
+zoo run -d path/to/conversations.jsonl -s bm25-baseline -s hybrid-rerank          # checks the file, then runs
+zoo run -d conversations -s hybrid-rerank~llm --llm qwen2.5-7b --judge --target kaggle  # later: by name, locally or on Kaggle
 ```
 
 The first run checks the file (errors name the line and field) and keeps a copy in `custom_datasets/` (not committed:
-only `example.jsonl` is in the repository; `--on kaggle` uploads only the files a job names), so afterwards
+only `example.jsonl` is in the repository; `--target kaggle` uploads only the files a job names), so afterwards
 `-d conversations` works like any built-in dataset: `zoo list datasets`, `zoo browse conversations`, `--limit`, the leaderboard,
-`--on kaggle`. Editing the file gives a new data version, so old results are never mixed with new ones.
-Files in `my_datasets/`, the former name of this folder, are still found; move them to `custom_datasets/`.
+`--target kaggle`. Editing the file gives a new data version, so old results are never mixed with new ones.
 
 One line (formatted here for reading; ids are optional):
 
@@ -91,7 +91,7 @@ override it with `--chunk <chunker>[:N][,param=value...]`. Repeat `--chunk` to c
 
 | chunker | what a chunk is | params (N sets the first one) |
 |---|---|---|
-| `words` | strict cut every N words, even mid-turn; a chunk counts every turn it touches | `chunk_size` (256), `overlap` (32) |
+| `words` | strict cut every N words, even mid-turn; a chunk is credited with a turn when it holds at least half of it, or when the turn fills at least half the chunk | `chunk_size` (256), `overlap` (32) |
 | `fullturn` | whole turns (never split) packed until ~N words; next chunk starts `overlap` words back | `chunk_size` (256), `overlap` (32) |
 | `turns` | N turns per chunk. Strict by default: exactly N whatever the word count | `turns`, `stride` (= turns, no overlap), `max_words` (0 = off: stop early before passing it), `min_words` (0 = off: keep adding turns until reached) |
 
@@ -107,8 +107,7 @@ zoo run -d locomo -s bm25-baseline --chunk turns --sweep segmenter.turns=1,2,3,4
 zoo list chunkers                                                                    # this table in the terminal
 ```
 
-Earlier results keep counting (same settings = same job, whatever they were called), and the leaderboard has a
-`chunking` column that says in plain words how each run was cut.
+The leaderboard has a `chunking` column that describes how each run was cut.
 
 ## Context notes (`--context`)
 
@@ -117,16 +116,16 @@ when, what it is about), and the note is put in front of the chunk before indexi
 sister!" becomes findable by what it is about. Nothing is built unless you ask for it.
 
 ```
-zoo run -d locomo -s hybrid-rerank --chunk turns:1 --context --context-llm qwen2.5-7b --on kaggle
+zoo run -d locomo -s hybrid-rerank --chunk turns:1 --context --context-llm qwen2.5-7b --target kaggle
 zoo run -d locomo -s bm25-baseline --chunk turns:3 --context off --context on --context-llm qwen2.5-3b   # without vs with
-zoo context build -d locomo -d qmsum --chunk turns:3 --context-llm qwen2.5-3b     # build ahead of time (any --on)
-zoo run -d locomo -s bm25-baseline --chunk turns:1 --context --conv conv-26       # one conversation only (--conv)
+zoo context build -d locomo -d qmsum --chunk turns:3 --context-llm qwen2.5-3b     # build ahead of time (any --target)
+zoo run -d locomo -s bm25-baseline --chunk turns:1 --context --conversation conv-26       # one conversation only (--conversation)
 zoo context list                                                                  # what is stored
 ```
 
 `--context-llm` picks the model that writes the notes (any name from `zoo list models`, an Ollama tag or a HF id);
-`--on` decides where it runs, like every other model. One note per chunk means the number of notes = number of chunks
-(LoCoMo: ~5,900 with `--chunk turns:1`, fewer with bigger chunks), so big builds are best done `--on kaggle`.
+`--target` decides where it runs, like every other model. One note per chunk means the number of notes = number of chunks
+(LoCoMo: ~5,900 with `--chunk turns:1`, fewer with bigger chunks), so big builds are best done `--target kaggle`.
 If a run needs notes that are not stored yet, it writes them first. Notes are saved in `data/context/<dataset>/` as
 they are written (an interrupted build resumes), keyed by dataset version, chunking, model and prompt, and reused by
 every later run with the same chunking, here or on Kaggle (notes written on Kaggle are pulled back). Whether notes were
@@ -134,13 +133,13 @@ used, and by which model, is part of the run's settings, so results never mix.
 
 ## Models (`--embedder`, `--reranker`, `--llm`)
 
-Models are not tied to a place. Pick them by name on any strategy, and they run wherever `--on` says:
+Models are not tied to a place. Pick them by name on any strategy, and they run wherever `--target` says:
 
 ```
 zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3              # local
-zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3 --on kaggle  # same job, free Kaggle GPU
-zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3 --on pod     # same job, a GPU pod
-zoo run -d locomo -s hybrid-rerank~llm --llm qwen2.5-7b --top-n 5 --prompt strict --dates on --judge --judge-model qwen2.5-14b --on kaggle
+zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3 --target kaggle  # same job, free Kaggle GPU
+zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3 --target pod     # same job, a GPU pod
+zoo run -d locomo -s hybrid-rerank~llm --llm qwen2.5-7b --top-n 5 --prompt strict --dates on --judge --judge-model qwen2.5-14b --target kaggle
 zoo run -d locomo -s hybrid --embedder bge-small --embedder bge-base --embedder wordllama   # compare three
 zoo run -d locomo -s bm25-baseline --reranker minilm                                # add a reranker to any strategy
 zoo list models                                                                     # names, RAM, notes
@@ -168,24 +167,24 @@ can be repeated to compare values):
 | `--top-n N` | how many retrieved chunks the LLM gets | all retrieved (k, 10) |
 | `--prompt default\|strict` | strict = short answer, says "I don't know" instead of guessing, dates made absolute | default |
 | `--dates on\|off` | writes the real date next to "yesterday", "last year" in the chunks | off |
-| `--evidence-tokens N` | max words of chunks given to the LLM | 2000 |
+| `--evidence-words N` | max words of chunks given to the LLM | 2000 |
 | `--answer-tokens N` | max length of the answer | 256 |
 
 ```
-zoo run -d locomo -s hybrid-rerank --llm qwen2.5-7b --top-n 3 --top-n 5 --top-n 10 --judge --on kaggle   # compare
-zoo run -d locomo -s hybrid-rerank --llm qwen2.5-7b --top-n 5 --prompt strict --answer-tokens 48 --dates on --evidence-tokens 1200
+zoo run -d locomo -s hybrid-rerank --llm qwen2.5-7b --top-n 3 --top-n 5 --top-n 10 --judge --target kaggle   # compare
+zoo run -d locomo -s hybrid-rerank --llm qwen2.5-7b --top-n 5 --prompt strict --answer-tokens 48 --dates on --evidence-words 1200
 ```
 The leaderboard shows these settings by name (e.g. `top_n=5 prompt=strict`).
 
-## Execution targets (`--on`)
+## Execution targets (`--target`)
 
-**`--on local`** (default): the local machine. Embeddings and rerankers run in-process with fastembed (GPU when onnxruntime can use
-one, else CPU). Models fastembed lacks (e.g. `bge-m3` embedder) need `py -3 -m pip install sentence-transformers` (big, pulls torch),
-or run them with `--on kaggle`. Heavy models get a warning in the plan. LLMs go to the local Ollama.
+**`--target local`** (default): the local machine. Embeddings and rerankers run in-process with fastembed (GPU when onnxruntime can use
+one, else CPU). Models fastembed lacks (e.g. `bge-m3` embedder) need `python -m pip install sentence-transformers` (large: installs torch),
+or run them with `--target kaggle`. Heavy models get a warning in the plan. LLMs go to the local Ollama.
 `zoo doctor` shows CPU/GPU; force with `--device cpu|gpu`.
 
-**`--on kaggle`**: a free Kaggle GPU, see [Kaggle runs](kaggle.md).
+**`--target kaggle`**: a free Kaggle GPU, see [Kaggle runs](kaggle.md).
 
-**`--on pod` / `--on api`**: embeddings (`/embeddings`), reranking (`/rerank`) and LLM calls go to the OpenAI-compatible
+**`--target pod` / `--target api`**: embeddings (`/embeddings`), reranking (`/rerank`) and LLM calls go to the OpenAI-compatible
 server in `config.yaml` `backends.pod` / `backends.api` (vLLM on Runpod: `https://<POD_ID>-8000.proxy.runpod.net/v1`),
 using the Hugging Face names of the models you picked. Keys go in `.env` (e.g. `POD_API_KEY=...`).

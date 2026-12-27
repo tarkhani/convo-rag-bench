@@ -1,11 +1,11 @@
 # Run settings only. Datasets and strategies live in registry/.
 #
-# Where models run is chosen per run with  --on local | kaggle | pod | api  (this line is only the default LLM server
+# Where models run is chosen per run with  --target local | kaggle | pod | api  (this line is only the default LLM server
 # for local runs). Which models run is chosen with --embedder / --reranker / --llm  (zoo list models).
 backend: local
 
 backends:
-  local:   # e.g. Ollama or llama.cpp server on this laptop (keep the model small)
+  local:   # e.g. Ollama or llama.cpp server on the local machine (keep the model small)
     base_url: http://localhost:11434/v1
     llm: qwen2.5:1.5b-instruct
     embed: nomic-embed-text
@@ -49,8 +49,8 @@ paths:
 compute:
   device: auto          # auto | gpu | cpu   (per machine: put compute.device in config.local.yaml)
 
-# Remote mode: `zoo run ... --on kaggle` runs the same job on a free Kaggle GPU notebook.
-# `zoo remote setup` asks for the Kaggle username + token once (kept in %USERPROFILE%\.kaggle, never in this folder).
+# Remote mode: `zoo run ... --target kaggle` runs the same job on a free Kaggle GPU notebook.
+# `zoo remote setup` asks for the Kaggle username + token once (kept in ~/.kaggle, never in this folder).
 remote:
   kaggle:
     username: null                    # filled from setup; or set it here
@@ -61,3 +61,4 @@ remote:
     machine_shape: NvidiaTeslaT4      # GPU T4 x2 (null = same). Others: NvidiaL4, NvidiaTeslaA100 if the account has them
     llm: qwen2.5:7b-instruct          # answer model on Kaggle (Ollama on the GPU)
     judge_model: qwen2.5:14b-instruct # judge model on Kaggle
+    command_timeout_min: 180          # stop a command that is still running after this many minutes (0 = no limit)
