@@ -115,7 +115,7 @@ def _load_progress(d) -> set:
     return set(json.loads(p.read_text())) if p.exists() else set()
 
 
-class _ZooEmbedder:
+class _MemoryStoreEmbedder:
     """The benchmark's embedder (any --embedder, any --on) behind the interface each package expects."""
 
     def __init__(self, conf):
@@ -222,24 +222,24 @@ class Mem0:
         from mem0 import Memory
         from mem0.embeddings.base import EmbeddingBase
         url, api_key, name = _llm_endpoint(self.model)
-        zoo = _ZooEmbedder(self.embedder_conf)
+        embedder = _MemoryStoreEmbedder(self.embedder_conf)
 
         class Emb(EmbeddingBase):
             def __init__(self):
                 self.config = None
 
             def embed(self, text, memory_action=None):
-                return zoo.vec(text, "query" if memory_action == "search" else "doc")
+                return embedder.vec(text, "query" if memory_action == "search" else "doc")
 
             def embed_batch(self, texts, memory_action=None):
-                return zoo.vecs(texts, "query" if memory_action == "search" else "doc")
+                return embedder.vecs(texts, "query" if memory_action == "search" else "doc")
 
         m = Memory.from_config({
             "llm": {"provider": "openai", "config": {"model": name, "openai_base_url": url, "api_key": api_key,
                                                     "max_tokens": self.max_tokens}},
-            "embedder": {"provider": "openai", "config": {"api_key": "unused", "embedding_dims": zoo.dim}},
+            "embedder": {"provider": "openai", "config": {"api_key": "unused", "embedding_dims": embedder.dim}},
             "vector_store": {"provider": "qdrant", "config": {"collection_name": "zoo", "path": str(self.dir / "qdrant"),
-                                                              "embedding_model_dims": zoo.dim, "on_disk": True}},
+                                                              "embedding_model_dims": embedder.dim, "on_disk": True}},
             "history_db_path": str(self.dir / "history.db"),
         })
         m.embedding_model = Emb()   # also used for entity linking
@@ -436,14 +436,14 @@ class Graphiti:
         from graphiti_core.llm_client.config import LLMConfig
         from graphiti_core.llm_client.openai_generic_client import OpenAIGenericClient
         url, api_key, name = _llm_endpoint(self.model)
-        zoo = _ZooEmbedder(self.embedder_conf)
+        embedder = _MemoryStoreEmbedder(self.embedder_conf)
 
         class Emb(EmbedderClient):
             async def create(self, input_data):
-                return zoo.vec(input_data if isinstance(input_data, str) else " ".join(map(str, input_data)), "doc")
+                return embedder.vec(input_data if isinstance(input_data, str) else " ".join(map(str, input_data)), "doc")
 
             async def create_batch(self, input_data_list):
-                return zoo.vecs(input_data_list, "doc")
+                return embedder.vecs(input_data_list, "doc")
 
         class Rerank(CrossEncoderClient):   # only used by the cross-encoder search recipes, not by graphiti.search
             async def rank(self, query, passages):

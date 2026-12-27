@@ -14,7 +14,7 @@ Settings for one machine (for example `compute: {device: cpu}` when the GPU driv
 
 Tests: `python -m pytest` (offline, under a minute, uses the mock LLM in `tests/mock_llm.py`).
 
-## Look at the data
+## Inspecting datasets
 
 Raw files are in `data\<dataset>\` (e.g. `data\locomo\locomo10.json`, `data\qmsum\val.jsonl`).
 ```
@@ -24,7 +24,7 @@ zoo browse locomo --type temporal -n 3 # a few questions printed with their evid
 zoo browse locomo --q conv-26-q0       # one question
 ```
 
-## Everyday use
+## Common commands
 
 ```
 zoo list                                   # datasets, strategies, chunkers, models, suites
@@ -45,19 +45,20 @@ Finished jobs are skipped on re-run (use `--force`), indexes are cached in `cach
 Open `reports/leaderboard.html` for the leaderboard (also `.md` and `.csv`). Raw records: `results/runs/*.jsonl`,
 per-question logs: `logs/<run_id>/items.jsonl`.
 
-## Your own data (`-d your.jsonl`)
+## Custom datasets
 
-Put your conversations and questions in a JSONL file, one conversation per line, and pass the file to `-d`:
+Write the conversations and questions to a JSONL file, one conversation per line, and pass the file to `-d`:
 
 ```
-zoo run -d path\to\mydata.jsonl -s bm25-baseline -s hybrid-rerank          # checks the file, then runs
-zoo run -d mydata -s hybrid-rerank~llm --llm qwen2.5-7b --judge --on kaggle  # later: by name, here or on Kaggle
+zoo run -d path\to\conversations.jsonl -s bm25-baseline -s hybrid-rerank          # checks the file, then runs
+zoo run -d conversations -s hybrid-rerank~llm --llm qwen2.5-7b --judge --on kaggle  # later: by name, locally or on Kaggle
 ```
 
-The first run checks the file (errors name the line and field) and keeps a copy in `my_datasets/` (not committed:
+The first run checks the file (errors name the line and field) and keeps a copy in `custom_datasets/` (not committed:
 only `example.jsonl` is in the repository; `--on kaggle` uploads only the files a job names), so afterwards
-`-d mydata` works like any built-in dataset: `zoo list datasets`, `zoo browse mydata`, `--limit`, the leaderboard,
+`-d conversations` works like any built-in dataset: `zoo list datasets`, `zoo browse conversations`, `--limit`, the leaderboard,
 `--on kaggle`. Editing the file gives a new data version, so old results are never mixed with new ones.
+Files in `my_datasets/`, the former name of this folder, are still found; move them to `custom_datasets/`.
 
 One line (formatted here for reading; ids are optional):
 
@@ -81,11 +82,11 @@ One line (formatted here for reading; ids are optional):
 | `questions[].type` | no | any label; scores are broken down by it (default `general`) |
 | `questions[].evidence` | no | ids of the turns holding the answer. Without it, retrieval metrics (recall@k ...) skip the question; answer accuracy (`--judge`) still counts it |
 
-A complete example with 2 conversations and 11 questions is in `my_datasets/example.jsonl` (`zoo run -d example -s bm25-baseline`).
+A complete example with 2 conversations and 11 questions is in `custom_datasets/example.jsonl` (`zoo run -d example -s bm25-baseline`).
 
 ## Chunking (`--chunk`)
 
-A *turn* is one person's message. Chunking is not baked into strategies. Every strategy has a default, and you
+A *turn* is one person's message. Chunking is independent of the strategy. Every strategy has a default;
 override it with `--chunk <chunker>[:N][,param=value...]`. Repeat `--chunk` to compare several in one go.
 
 | chunker | what a chunk is | params (N sets the first one) |
@@ -136,9 +137,9 @@ used, and by which model, is part of the run's settings, so results never mix.
 Models are not tied to a place. Pick them by name on any strategy, and they run wherever `--on` says:
 
 ```
-zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3              # on this PC
+zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3              # local
 zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3 --on kaggle  # same job, free Kaggle GPU
-zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3 --on pod     # same job, your GPU pod
+zoo run -d locomo -s hybrid-rerank --embedder bge-m3 --reranker bge-m3 --on pod     # same job, a GPU pod
 zoo run -d locomo -s hybrid-rerank~llm --llm qwen2.5-7b --top-n 5 --prompt strict --dates on --judge --judge-model qwen2.5-14b --on kaggle
 zoo run -d locomo -s hybrid --embedder bge-small --embedder bge-base --embedder wordllama   # compare three
 zoo run -d locomo -s bm25-baseline --reranker minilm                                # add a reranker to any strategy
@@ -176,11 +177,11 @@ zoo run -d locomo -s hybrid-rerank --llm qwen2.5-7b --top-n 5 --prompt strict --
 ```
 The leaderboard shows these settings by name (e.g. `top_n=5 prompt=strict`).
 
-## Where it runs (`--on`)
+## Execution targets (`--on`)
 
-**`--on local`** (default): this PC. Embeddings and rerankers run in-process with fastembed (GPU when onnxruntime can use
+**`--on local`** (default): the local machine. Embeddings and rerankers run in-process with fastembed (GPU when onnxruntime can use
 one, else CPU). Models fastembed lacks (e.g. `bge-m3` embedder) need `py -3 -m pip install sentence-transformers` (big, pulls torch),
-or run them with `--on kaggle`. Heavy models get a warning in the plan. LLMs go to Ollama on this PC.
+or run them with `--on kaggle`. Heavy models get a warning in the plan. LLMs go to the local Ollama.
 `zoo doctor` shows CPU/GPU; force with `--device cpu|gpu`.
 
 **`--on kaggle`**: a free Kaggle GPU, see [Kaggle runs](kaggle.md).

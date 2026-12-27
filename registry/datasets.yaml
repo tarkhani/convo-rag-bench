@@ -1,4 +1,4 @@
-# Dataset registry: the single source of truth for what you can pick with -d.
+# Dataset registry: the single source of truth for the datasets available to -d.
 # ids are never renamed once results exist; retire one with status: retired.
 # Every adapter converts its source into the same schema: sessions of turns
 # (speaker, text, time) plus questions with a type, gold answer and gold turn ids.

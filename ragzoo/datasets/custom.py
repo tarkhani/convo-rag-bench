@@ -1,5 +1,5 @@
-"""Your own data: one JSONL file in my_datasets/, one conversation per line. `-d my_datasets/name.jsonl` (or any
-path to a .jsonl file) checks the file, copies it into my_datasets/ and runs on it; after that `-d name` works too.
+"""Custom datasets: one JSONL file each in custom_datasets/, one conversation per line. `-d path/to/name.jsonl` checks
+the file, copies it into custom_datasets/ and runs on it; after that `-d name` works too.
 
 Format (one line per conversation; ids are optional, defaults shown):
 
@@ -23,13 +23,15 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 from ragzoo.datasets.base import Dataset
 from ragzoo.schema import Question, Session, Turn
 from ragzoo.util import ROOT, file_sha
 
-MY_DIR = ROOT / "my_datasets"
+CUSTOM_DATASETS_DIR = "custom_datasets"
+LEGACY_CUSTOM_DATASETS_DIR = "my_datasets"   # the former name: files left there are still found
 
 
 class FormatError(SystemExit):
@@ -115,24 +117,36 @@ def _parse(path: Path):
     return corpora, questions, notes
 
 
+def custom_dataset_files(root: Path) -> dict[str, Path]:
+    """{dataset id: file} for every custom dataset. A file in custom_datasets/ wins over one with the same name in the
+    legacy folder."""
+    return {p.stem: p for folder in (LEGACY_CUSTOM_DATASETS_DIR, CUSTOM_DATASETS_DIR)
+            for p in sorted((root / folder).glob("*.jsonl"))}
+
+
 def entries() -> dict[str, dict]:
-    """Registry entries for the files in my_datasets/."""
+    """Registry entries for the custom datasets."""
     out = {}
-    for p in sorted(MY_DIR.glob("*.jsonl")) if MY_DIR.exists() else []:
+    files = custom_dataset_files(ROOT)
+    legacy = [p.name for p in files.values() if p.parent.name == LEGACY_CUSTOM_DATASETS_DIR]
+    if legacy:
+        print(f"note: {LEGACY_CUSTOM_DATASETS_DIR}/ is now {CUSTOM_DATASETS_DIR}/. Still reading {', '.join(legacy)} "
+              f"from the old folder; move the files to {CUSTOM_DATASETS_DIR}/.", file=sys.stderr)
+    for p in files.values():
         n = "?"
         if p.stat().st_size < 20 * 2**20:   # count only small files: the registry loads on every command
             try:
                 n = len(_parse(p)[1])
             except SystemExit:
                 n = "? (file has errors: run it with -d to see them)"
-        out[p.stem] = {"id": p.stem, "name": f"your data: my_datasets/{p.name}", "adapter": "custom",
+        out[p.stem] = {"id": p.stem, "name": f"custom dataset: {p.parent.name}/{p.name}", "adapter": "custom",
                        "path": str(p), "download_mb": round(p.stat().st_size / 2**20, 1), "questions": n,
                        "local_ok": True, "status": "active"}
     return out
 
 
 def resolve_arg(x: str) -> str:
-    """A -d value that is a path to a .jsonl file -> check it, copy it into my_datasets/, return its dataset id."""
+    """A -d value that is a path to a .jsonl file -> check it, copy it into custom_datasets/, return its dataset id."""
     p = Path(x)
     if p.suffix.lower() != ".jsonl" or not p.is_file():
         return x
@@ -140,13 +154,15 @@ def resolve_arg(x: str) -> str:
     builtin = {e["id"] for e in (registry.yaml_entries("datasets"))}
     if p.stem in builtin:   # checked before copying: a clash would hide the built-in dataset
         raise FormatError(f"{p.name}: '{p.stem}' is the name of a built-in dataset. Rename the file "
-                          f"(e.g. my-{p.stem}.jsonl) and run again.")
+                          f"(e.g. {p.stem}-custom.jsonl) and run again.")
     _, qs, notes = _parse(p)
-    MY_DIR.mkdir(exist_ok=True)
-    dest = MY_DIR / p.name
+    folder = ROOT / CUSTOM_DATASETS_DIR
+    folder.mkdir(exist_ok=True)
+    dest = folder / p.name
     if p.resolve() != dest.resolve():
         if dest.exists() and file_sha(dest, 16) != file_sha(p, 16):
-            print(f"note: my_datasets/{p.name} is replaced by {p} (results of the old file keep their own data version)")
+            print(f"note: {CUSTOM_DATASETS_DIR}/{p.name} is replaced by {p} "
+                  f"(results of the old file keep their own data version)")
         shutil.copyfile(p, dest)
     registry._load.cache_clear()
     print(f"dataset '{p.stem}': {len({q.corpus_id for q in qs})} conversation(s), {len(qs)} question(s)"

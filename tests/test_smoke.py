@@ -180,7 +180,7 @@ def test_custom_dataset_format():
     import tempfile
     from ragzoo.datasets.custom import FormatError, _parse
     from ragzoo.util import ROOT
-    corpora, qs, notes = _parse(ROOT / "my_datasets" / "example.jsonl")
+    corpora, qs, notes = _parse(ROOT / "custom_datasets" / "example.jsonl")
     assert set(corpora) == {"ana-ben", "team-sync"} and len(qs) == 11
     q = next(q for q in qs if q.qid == "ana-ben-q4")
     assert q.evidence == ["S2:4", "S3:4"] and q.evidence_sessions == ["S2", "S3"] and q.qtype == "multi-hop"

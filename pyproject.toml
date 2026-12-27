@@ -24,7 +24,7 @@ dev = ["pytest>=8"]
 zoo = "ragzoo.cli:main"
 
 [tool.setuptools]
-# The registry, my_datasets and config.yaml live next to the package: install from a clone with `pip install -e .`
+# The registry, custom_datasets and config.yaml live next to the package: install from a clone with `pip install -e .`
 packages = ["ragzoo", "ragzoo.datasets", "ragzoo.stages", "ragzoo.remote"]
 
 [tool.pytest.ini_options]

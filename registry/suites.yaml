@@ -19,7 +19,7 @@ suites:
       retriever.k: [5, 10]
 
   - id: chunkers
-    description: Chunking comparison with BM25 on LoCoMo and QMSum. Edit the chunks list to try your own.
+    description: Chunking comparison with BM25 on LoCoMo and QMSum. Edit the chunks list to compare other settings.
     datasets: [locomo, qmsum]
     strategies: [bm25-baseline]
     chunks: [words:256, words:512, fullturn:256, fullturn:512, turns:1, turns:3, turns:6]

@@ -114,7 +114,7 @@ def plan(cfg, datasets, strategies, overrides=None, sweep=None, limit=None, seed
                         judge_id=_judge_id(cfg) if jflag else "", convs=convs or None)
                 if j.key in seen:
                     continue
-                # planning a Kaggle job from this PC: the notebook installs what it needs, so don't judge by this PC
+                # planning a Kaggle job locally: the notebook installs what it needs, so ignore what is missing here
                 remote_plan = stages_where(cfg) == "kaggle" and not os.environ.get("RAGZOO_WHERE")
                 reason = None if remote_plan else stages.unavailable_reason(spec.stages, cfg)
                 if reason:

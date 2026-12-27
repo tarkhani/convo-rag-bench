@@ -33,20 +33,20 @@ def test_custom_rejects_bad_questions(tmp_path, questions, msg):
 
 
 def test_builtin_name_is_refused_before_copy(tmp_path, monkeypatch):
-    monkeypatch.setattr(custom, "MY_DIR", tmp_path / "my_datasets")
+    monkeypatch.setattr(custom, "ROOT", tmp_path)
     p = _write(tmp_path, "locomo.jsonl", {**BASE, "questions": [{"question": "a", "answer": "x"}]})
     with pytest.raises(SystemExit) as e:
         custom.resolve_arg(str(p))
     assert "built-in" in str(e.value)
-    assert not (tmp_path / "my_datasets" / "locomo.jsonl").exists()
+    assert not (tmp_path / "custom_datasets" / "locomo.jsonl").exists()
 
 
 def test_clashing_file_does_not_break_the_registry(tmp_path, monkeypatch, capsys):
     from ragzoo import registry
-    d = tmp_path / "my_datasets"
+    d = tmp_path / "custom_datasets"
     d.mkdir()
     _write(d, "qmsum.jsonl", {**BASE, "questions": [{"question": "a", "answer": "x"}]})
-    monkeypatch.setattr(custom, "MY_DIR", d)
+    monkeypatch.setattr(custom, "ROOT", tmp_path)
     registry._load.cache_clear()
     try:
         ds = registry.all_of("datasets")
@@ -54,6 +54,26 @@ def test_clashing_file_does_not_break_the_registry(tmp_path, monkeypatch, capsys
         assert "ignored" in capsys.readouterr().err
     finally:
         registry._load.cache_clear()
+
+
+def test_files_in_the_legacy_folder_are_still_found(tmp_path, monkeypatch, capsys):
+    from ragzoo.remote import kaggle
+    conv = {**BASE, "questions": [{"question": "a", "answer": "x"}]}
+    old, new = tmp_path / custom.LEGACY_CUSTOM_DATASETS_DIR, tmp_path / custom.CUSTOM_DATASETS_DIR
+    old.mkdir()
+    a, b = _write(old, "a.jsonl", conv), _write(old, "b.jsonl", conv)
+    monkeypatch.setattr(custom, "ROOT", tmp_path)
+    assert {k: e["path"] for k, e in custom.entries().items()} == {"a": str(a), "b": str(b)}
+    assert "move the files to custom_datasets/" in capsys.readouterr().err
+    new.mkdir()
+    a2 = _write(new, "a.jsonl", conv)
+    assert custom.custom_dataset_files(tmp_path) == {"a": a2, "b": b}   # the new folder wins
+    monkeypatch.setattr(kaggle, "ROOT", tmp_path)
+    (tmp_path / "config.yaml").write_text("backend: local\n")
+    cfg = {"paths": {"data": tmp_path / "data", "cache": tmp_path / "cache"},
+           "remote": {"kaggle": {"llm": "m", "judge_model": "j"}}}
+    files = kaggle._bundle_files(cfg, [["run", "-d", "b", "-s", "bm25-baseline"]])
+    assert files["custom_datasets/b.jsonl"] == b and "custom_datasets/a.jsonl" not in files
 
 
 def test_bad_chunk_settings_give_a_message():
@@ -70,11 +90,11 @@ def test_kaggle_bundle_only_takes_what_the_commands_use(tmp_path, monkeypatch):
         (root / sub).mkdir()
         (root / sub / "x.py").write_text("x")
     (root / "config.yaml").write_text("backend: local\n")
-    (root / "my_datasets").mkdir()
-    for n in ("mine", "secret"):
-        (root / "my_datasets" / f"{n}.jsonl").write_text("{}")
+    (root / "custom_datasets").mkdir()
+    for n in ("support", "secret"):
+        (root / "custom_datasets" / f"{n}.jsonl").write_text("{}")
     ctx = root / "data" / "context"
-    for n in ("mine", "locomo"):
+    for n in ("support", "locomo"):
         (ctx / n / "k").mkdir(parents=True)
         (ctx / n / "k" / "notes.json").write_text("{}")
     mem = root / "cache" / "memory" / "mem0" / "s"
@@ -83,11 +103,11 @@ def test_kaggle_bundle_only_takes_what_the_commands_use(tmp_path, monkeypatch):
     monkeypatch.setattr(kaggle, "ROOT", root)
     cfg = {"paths": {"data": root / "data", "cache": root / "cache"},
            "remote": {"kaggle": {"llm": "m", "judge_model": "j"}}}
-    cmds = kaggle.normalize_commands([["run", "-d", str(root / "elsewhere" / "mine.jsonl"), "-s", "bm25-baseline"]])
-    assert cmds == [["run", "-d", "mine", "-s", "bm25-baseline"]]
+    cmds = kaggle.normalize_commands([["run", "-d", str(root / "elsewhere" / "support.jsonl"), "-s", "bm25-baseline"]])
+    assert cmds == [["run", "-d", "support", "-s", "bm25-baseline"]]
     files = kaggle._bundle_files(cfg, cmds)
-    assert "my_datasets/mine.jsonl" in files and "my_datasets/secret.jsonl" not in files
-    assert "data/context/mine/k/notes.json" in files and not any(f.startswith("data/context/locomo") for f in files)
+    assert "custom_datasets/support.jsonl" in files and "custom_datasets/secret.jsonl" not in files
+    assert "data/context/support/k/notes.json" in files and not any(f.startswith("data/context/locomo") for f in files)
     assert not any(f.startswith("cache/memory") for f in files)
     files = kaggle._bundle_files(cfg, [["run", "-d", "locomo", "-s", "mem0~llm"]])
     assert "cache/memory/mem0/s/done.json" in files and "data/context/locomo/k/notes.json" in files

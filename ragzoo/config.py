@@ -34,7 +34,7 @@ def load_config(backend: str | None = None, device: str | None = None) -> dict:
     cfg = DEFAULTS
     if path.exists():
         cfg = deep_merge(DEFAULTS, yaml.safe_load(path.read_text(encoding="utf-8")) or {})
-    local = ROOT / "config.local.yaml"   # your own machine's settings (git-ignored), e.g. compute.device: cpu
+    local = ROOT / "config.local.yaml"   # machine-specific settings (git-ignored), e.g. compute.device: cpu
     if local.exists() and "RAGZOO_CONFIG" not in os.environ:
         cfg = deep_merge(cfg, yaml.safe_load(local.read_text(encoding="utf-8")) or {})
     _load_dotenv(ROOT / ".env")

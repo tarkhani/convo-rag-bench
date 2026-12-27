@@ -36,7 +36,7 @@ run:
   max_tokens: 256
 
 # Where big files go. data/ and cache/ (downloaded models, embeddings, indexes) can grow;
-# point them elsewhere if they get big or your folder is synced, e.g.  cache: /data/ragzoo-cache
+# point them elsewhere if they get big or the folder is synced, e.g.  cache: /data/ragzoo-cache
 paths:
   data: data
   cache: cache
@@ -44,20 +44,20 @@ paths:
   logs: logs
   reports: reports
 
-# Where embeddings / reranker run on THIS PC: auto = GPU if onnxruntime can use one, else CPU. (zoo doctor shows it)
+# Where embeddings / reranker run on the local machine: auto = GPU if onnxruntime can use one, else CPU. (zoo doctor shows it)
 # Ollama picks the GPU for LLMs by itself.
 compute:
   device: auto          # auto | gpu | cpu   (per machine: put compute.device in config.local.yaml)
 
 # Remote mode: `zoo run ... --on kaggle` runs the same job on a free Kaggle GPU notebook.
-# `zoo remote setup` asks for your Kaggle username + token once (kept in %USERPROFILE%\.kaggle, never in this folder).
+# `zoo remote setup` asks for the Kaggle username + token once (kept in %USERPROFILE%\.kaggle, never in this folder).
 remote:
   kaggle:
     username: null                    # filled from setup; or set it here
-    kernel_slug: ragzoo-run           # the private notebook name on your Kaggle account
+    kernel_slug: ragzoo-run           # the private notebook name on the Kaggle account
     ollama_version: null              # pin Ollama on Kaggle, e.g. "0.13.0" (null = latest; the version used is recorded)
     dataset_slug: null                # private dataset holding the code + data; null = <kernel_slug>-code
     enable_gpu: true
-    machine_shape: NvidiaTeslaT4      # GPU T4 x2 (null = same). Others: NvidiaL4, NvidiaTeslaA100 if your account has them
+    machine_shape: NvidiaTeslaT4      # GPU T4 x2 (null = same). Others: NvidiaL4, NvidiaTeslaA100 if the account has them
     llm: qwen2.5:7b-instruct          # answer model on Kaggle (Ollama on the GPU)
     judge_model: qwen2.5:14b-instruct # judge model on Kaggle

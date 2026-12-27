@@ -3,7 +3,7 @@
 Which retrieval method finds the right part of a long conversation, and does it lead to a better answer?
 This benchmark runs keyword search, embeddings, hybrid search, reranking and two memory systems (Mem0 and Zep's
 Graphiti) on the same questions and scores them the same way. Use the built-in datasets (LoCoMo, LongMemEval, QMSum)
-or your own chats, on your PC or on a free Kaggle GPU.
+or custom JSONL datasets, on a local machine or a free Kaggle GPU.
 
 ## How it works
 
@@ -16,7 +16,7 @@ conversation → chunks → index → search → (rerank) → (LLM answer) → (
   This needs no LLM.
 - **Answer scores:** with `--llm` a model answers from what was found, and with `--judge` a second model marks the answers.
 - **Repeat runs:** finished jobs are skipped. Changed settings count as a new job, so old and new results never mix.
-- **Where it runs:** on your PC by default. Add `--on kaggle` to run the same job on a free GPU.
+- **Execution:** local by default. Add `--on kaggle` to run the same job on a free GPU.
 
 ## Install
 
@@ -40,7 +40,7 @@ zoo run -d locomo -s bm25-baseline -s hybrid-rerank --limit 200   # compare two 
 zoo inspect <run_id> --misses                             # questions where the search failed
 ```
 
-Then open `reports/leaderboard.html` to compare your runs.
+Then open `reports/leaderboard.html` to compare runs.
 
 **With answers, on a free Kaggle GPU** (the setup command asks for your Kaggle username and API token, once):
 
@@ -50,11 +50,11 @@ zoo remote setup
 zoo run -d locomo -s hybrid-rerank~llm --llm qwen2.5-7b --judge --on kaggle
 ```
 
-**With your own conversations:** put them in a JSONL file like [`my_datasets/example.jsonl`](my_datasets/example.jsonl)
-([format](docs/usage.md#your-own-data--d-yourjsonl)) and pass the file:
+**With a custom dataset:** write the conversations and questions to a JSONL file like
+[`custom_datasets/example.jsonl`](custom_datasets/example.jsonl) ([format](docs/usage.md#custom-datasets)) and pass the file:
 
 ```
-zoo run -d mychats.jsonl -s bm25-baseline -s hybrid-rerank
+zoo run -d conversations.jsonl -s bm25-baseline -s hybrid-rerank
 ```
 
 ## Strategies
@@ -110,9 +110,9 @@ How to read these:
 - These runs were made before the project's first commit, so the leaderboard doesn't mark them as
   [valid](docs/metrics.md#how-the-leaderboard-compares-runs).
 
-## More
+## Documentation
 
-- [Usage](docs/usage.md): all commands, your own data, chunking, context notes, models and answer settings
+- [Usage](docs/usage.md): all commands, custom datasets, chunking, context notes, models and answer settings
 - [Strategies](docs/strategies.md): details, and how the Mem0 and Zep setups differ from their own benchmarks
 - [Kaggle runs](docs/kaggle.md): what gets uploaded, batches and settings
 - [Metrics](docs/metrics.md): what each score means, how runs are ranked, and the judge check

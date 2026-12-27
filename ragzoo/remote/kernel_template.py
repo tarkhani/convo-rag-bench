@@ -1,5 +1,5 @@
 # convo-rag-bench job, pushed by `zoo ... --on kaggle`.
-# The code and your config come from the private dataset __DATASET__ (attached to this notebook);
+# The code and config come from the private dataset __DATASET__ (attached to this notebook);
 # this file only says what to run. Results go to /kaggle/working/out; fetch them with `zoo remote pull`.
 
 COMMANDS = __COMMANDS__

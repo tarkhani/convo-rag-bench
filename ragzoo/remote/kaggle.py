@@ -1,8 +1,8 @@
 """Run benchmark jobs on Kaggle's free GPU notebooks.
 
-  zoo remote setup                          asks for your Kaggle username + API token once (stored in ~/.kaggle)
+  zoo remote setup                          asks for the Kaggle username + API token once (stored in ~/.kaggle)
   zoo run ... --on kaggle   /  zoo sweep <suite> --on kaggle
-                                            puts the code + your config in a private Kaggle dataset (only when they
+                                            puts the code + config in a private Kaggle dataset (only when they
                                             changed), pushes a short notebook script that runs the same command on a
                                             GPU with that dataset attached, then downloads the results into results/
   zoo remote batch jobs.txt                 several commands (one per line) in one notebook
@@ -65,7 +65,7 @@ def username(cfg) -> str:
 
 
 def setup(cfg):
-    print("Kaggle setup. Your token stays on this PC (in %s), it is not sent anywhere except Kaggle." % KDIR)
+    print("Kaggle setup. The token stays on this machine (in %s); it is not sent anywhere except Kaggle." % KDIR)
     print("1. Sign in at https://www.kaggle.com, verify your phone number (needed for GPU + internet in notebooks).")
     print("2. Open https://www.kaggle.com/settings/api and click 'Generate New Token' (or 'Create Legacy API Key').")
     user = input("Kaggle username: ").strip()
@@ -139,7 +139,7 @@ def _uses_memory(cmds) -> bool:
 
 
 def normalize_commands(cmds) -> list[list[str]]:
-    """`-d path/to/mine.jsonl` -> `-d mine`: on Kaggle the file is in my_datasets/, the local path does not exist."""
+    """`-d path/to/name.jsonl` -> `-d name`: on Kaggle the file is in custom_datasets/, the local path does not exist."""
     out = []
     for c in cmds:
         c = list(c)
@@ -152,7 +152,7 @@ def normalize_commands(cmds) -> list[list[str]]:
 
 def _bundle_files(cfg, cmds=None) -> dict:
     """What the notebook needs, as {path in the bundle: local file or text}: the code, the registry, the config, and
-    only the data the commands use: your files in my_datasets/ that they name, their stored context notes, and the
+    only the data the commands use: the custom datasets that they name, their stored context notes, and the
     Mem0 / Graphiti stores when they run a memory strategy (reused there, or continued if a build was cut off)."""
     cmds = cmds or []
     used = _job_datasets(cmds)
@@ -161,9 +161,10 @@ def _bundle_files(cfg, cmds=None) -> dict:
         for p in sorted((ROOT / sub).rglob("*")):
             if p.is_file() and "__pycache__" not in p.parts:
                 files[p.relative_to(ROOT).as_posix()] = p
-    for p in sorted((ROOT / "my_datasets").glob("*.jsonl")) if (ROOT / "my_datasets").exists() else []:
-        if p.stem in used:
-            files[f"my_datasets/{p.name}"] = p
+    from ragzoo.datasets import custom
+    for name, p in custom.custom_dataset_files(ROOT).items():
+        if name in used:
+            files[f"{custom.CUSTOM_DATASETS_DIR}/{p.name}"] = p
     files["config.yaml"] = _kaggle_config(cfg)
     files[GIT_STATE_FILE] = json.dumps(git_state())   # part of the bundle hash: a new commit is a new upload
     ctx = cfg["paths"]["data"] / "context"

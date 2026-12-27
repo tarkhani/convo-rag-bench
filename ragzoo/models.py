@@ -2,7 +2,7 @@
 where it runs depends only on --on (local | kaggle | pod | api):
 
   local, kaggle  in-process: fastembed (ONNX, GPU if available else CPU) when it supports the model, else
-                 sentence-transformers (needs torch). LLMs through Ollama (local: your PC, kaggle: the notebook GPU).
+                 sentence-transformers (needs torch). LLMs through Ollama (local: this machine, kaggle: the notebook GPU).
   pod, api       the endpoint in config.yaml backends (vLLM / TEI / any OpenAI-compatible API), same model names.
 
 Any Hugging Face id (embedder / reranker) or Ollama tag (llm) not listed here works too.

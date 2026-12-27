@@ -1,6 +1,6 @@
 """Command line.  python -m ragzoo <command>   (or zoo.bat <command> on Windows)
 
-  list [datasets|strategies|suites]     what you can pick
+  list [datasets|strategies|suites]     available components
   show bm25-baseline --chunk turns:3    resolved stage config + tag
   prepare locomo                        download a dataset once
   run -d locomo -s bm25-baseline --limit 100 --chunk turns:3 --chunk fullturn:256
@@ -99,7 +99,7 @@ def main(argv=None):
         s.add_argument("--allow-large", action="store_true", help="allow big dataset downloads (longmemeval-s)")
         s.add_argument("--judge", action="store_true", help="score answers with the LLM judge (config.yaml judge:)")
         s.add_argument("--on", choices=["local", "kaggle", "pod", "api"], default="local",
-                       help="where every model runs: local (this PC, GPU if possible) | kaggle (free GPU notebook) | pod | api (config.yaml backends)")
+                       help="where every model runs: local (this machine, GPU if possible) | kaggle (free GPU notebook) | pod | api (config.yaml backends)")
         s.add_argument("--no-wait", action="store_true", help="with --on kaggle: submit and return")
 
     s = sub.add_parser("browse", help="look at a dataset")
@@ -130,7 +130,7 @@ def main(argv=None):
     s.add_argument("--no-wait", action="store_true")
     s.add_argument("--timeout", type=int, help="batch: stop any command still running after this many minutes (default config remote.kaggle.command_timeout_min, 180)")
 
-    s = sub.add_parser("judge", help="check the judge against your own labels: sample <run_id...> | agree <csv>")
+    s = sub.add_parser("judge", help="check the judge against human labels: sample <run_id...> | agree <csv>")
     s.add_argument("action", choices=["sample", "agree"]); s.add_argument("targets", nargs="+")
     s.add_argument("-n", type=int, default=150)
     sub.add_parser("report")
@@ -138,7 +138,7 @@ def main(argv=None):
 
     a = p.parse_args(argv)
     cfg = load_config(a.backend, a.device)
-    if getattr(a, "dataset", None):   # -d path/to/your.jsonl: check it, keep a copy in my_datasets/
+    if getattr(a, "dataset", None):   # -d path/to/file.jsonl: check it, keep a copy in custom_datasets/
         from ragzoo.datasets.custom import resolve_arg
         a.dataset = [resolve_arg(x) for x in a.dataset] if isinstance(a.dataset, list) else resolve_arg(a.dataset)
 
@@ -359,7 +359,7 @@ def main(argv=None):
         combos = [{k: v for d in c for k, v in d.items()} for c in itertools.product(*[ax or [{}] for ax in [chunks, *model_axes]])]
         jobs = runner.plan(cfg, datasets, strategies, overrides, sweep, limit, seed, a.qtypes, a.force, a.judge or (cfg.get("judge") or {}).get("enabled", False),
                            chunks=combos, convs=a.conv)
-        print("Plan:" + ("  (runs on Kaggle; skip/done reasons below are for this PC)" if a.on == "kaggle" else ""))
+        print("Plan:" + ("  (runs on Kaggle; skip/done reasons below are for this machine)" if a.on == "kaggle" else ""))
         _print_plan(jobs)
         if a.on == "local":
             heavy = set()
@@ -372,7 +372,7 @@ def main(argv=None):
                     if n and (M.ram_mb(kind, n) or 0) >= M.HEAVY_MB:
                         heavy.add(f"{kind} {n} (~{M.ram_mb(kind, n)} MB)")
             if heavy:
-                print("note: heavy for this PC: " + ", ".join(sorted(heavy)) + ". It will be slow on CPU; --on kaggle runs it on a free GPU.")
+                print("note: heavy for this machine: " + ", ".join(sorted(heavy)) + ". It will be slow on CPU; --on kaggle runs it on a free GPU.")
         if a.dry_run:
             return 0
         if a.on == "kaggle":
@@ -431,7 +431,7 @@ def main(argv=None):
         from ragzoo import viewer
         if a.html:
             out = viewer.build_html(cfg, a.dataset, a.allow_large, a.max_convs)
-            print(f"open in your browser: {out}")
+            print(f"open in a browser: {out}")
             try:
                 import webbrowser
                 webbrowser.open(out.as_uri())
@@ -441,7 +441,7 @@ def main(argv=None):
             viewer.print_question(cfg, a.dataset, a.qid, a.conv, a.n or 1, a.qtype)
         else:
             viewer.summary(cfg, a.dataset)
-            print("\nnext:  zoo browse %s --html   (viewer in your browser)   or   zoo browse %s -n 3   (examples here)" % (a.dataset, a.dataset))
+            print("\nnext:  zoo browse %s --html   (browser viewer)   or   zoo browse %s -n 3   (examples here)" % (a.dataset, a.dataset))
         return 0
 
     if a.cmd == "judge":

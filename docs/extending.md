@@ -2,9 +2,9 @@
 
 [Back to the README](../README.md)
 
-To test your own conversations you don't need any code: see [Your own data](usage.md#your-own-data--d-yourjsonl).
+Custom conversations need no code: see [Custom datasets](usage.md#custom-datasets).
 
-## Adding things
+## Extension points
 
 - **A dataset**: write an adapter in `ragzoo/datasets/` that returns sessions + questions in `ragzoo/schema.py` form,
   add it to `ADAPTERS`, add an entry to `registry/datasets.yaml`.
@@ -13,6 +13,6 @@ To test your own conversations you don't need any code: see [Your own data](usag
   planner explain skips. A new model only needs a line in `ragzoo/models.py` (or just pass its Hugging Face id).
 - **A strategy**: an entry (or a variant) in `registry/strategies.yaml`. Never rename an id once it has results.
 
-## Ideas not built yet
+## Not implemented
 
 Self-query date/speaker filters and time-aware retrieval.
