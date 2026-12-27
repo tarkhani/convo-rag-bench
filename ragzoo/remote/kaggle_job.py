@@ -43,6 +43,7 @@ def main(commands, llm_models, timeout_min, work):
     except Exception:
         N_GPU = 0
     print(f"{N_GPU} GPU(s)", flush=True)
+    BIG = []   # LLMs that do not fit on one GPU
     if LLM_MODELS:
         # pciutils lets the installer see the GPU; zstd is needed to unpack Ollama
         sh("apt-get -qq update >/dev/null 2>&1; apt-get -qq install -y zstd pciutils >/dev/null 2>&1; curl -fsSL https://ollama.com/install.sh | "
@@ -53,8 +54,12 @@ def main(commands, llm_models, timeout_min, work):
         # 16k context: Mem0's and Graphiti's prompts are far longer than Ollama's default window
         env_o = dict(os.environ, OLLAMA_FLASH_ATTENTION="1", OLLAMA_NUM_PARALLEL="1", OLLAMA_KEEP_ALIVE="2h",
                      OLLAMA_MAX_LOADED_MODELS="1", OLLAMA_CONTEXT_LENGTH=CTX)
-        if N_GPU >= 2:
+        from ragzoo.models import LLMS, ONE_GPU_MB, llm_short
+        BIG = [m for m in LLM_MODELS if (LLMS.get(llm_short(m)) or {}).get("ram_mb", 0) > ONE_GPU_MB]
+        if N_GPU >= 2 and not BIG:
             env_o["CUDA_VISIBLE_DEVICES"] = "0"
+        elif BIG:   # the embedder still runs on GPU 1, in the memory the LLM leaves free
+            print(f"{', '.join(BIG)} needs more than one GPU: Ollama may use all {N_GPU}", flush=True)
         subprocess.Popen(["ollama", "serve"], stdout=open(f"{OUT}/ollama.log", "w"), stderr=subprocess.STDOUT, env=env_o)
         for _ in range(60):
             try:
@@ -101,7 +106,7 @@ def main(commands, llm_models, timeout_min, work):
 
     if N_GPU >= 2:
         env["CUDA_VISIBLE_DEVICES"] = "1"
-        print("LLMs on GPU 0, embeddings/reranker on GPU 1", flush=True)
+        print(f"LLMs on {'both GPUs' if BIG else 'GPU 0'}, embeddings/reranker on GPU 1", flush=True)
 
     NOW = {"cmd": "setup", "since": time.time()}
 

@@ -428,3 +428,20 @@ def _graphiti_store(MM, units, cap, **kw):
     finally:
         for n, m in saved.items():
             sys.modules.pop(n) if m is None else sys.modules.update({n: m})
+
+
+def test_thinking_models_are_told_not_to_think():
+    from types import SimpleNamespace as NS
+    from ragzoo.models import llm_thinks
+    from ragzoo.spec import resolve
+    from ragzoo.stages.memory import _no_thinking
+    assert llm_thinks("qwen3.6-35b") and llm_thinks("qwen3.6:35b") and not llm_thinks("qwen2.5-7b") and not llm_thinks(None)
+    seen = []
+    client = NS(chat=NS(completions=NS(create=lambda **kw: seen.append(kw))))
+    _no_thinking(client)
+    client.chat.completions.create(model="m", max_tokens=5)
+    assert seen == [{"model": "m", "max_tokens": 5, "reasoning_effort": "none"}]
+    # recorded for these models only, so results from before keep their tag
+    assert resolve("zep", {"index.model": "qwen3.6-35b"}).behaviour["memory"]["thinking"] == "off"
+    assert "thinking" not in resolve("zep", {"index.model": "qwen2.5-7b"}).behaviour["memory"]
+    assert resolve("mem0~llm", {"index.model": "qwen2.5-7b", "generator.model": "qwen2.5-7b"}).tag == "mem0~llm@fb2e19a3"

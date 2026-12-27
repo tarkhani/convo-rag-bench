@@ -57,6 +57,11 @@ zoo run -d locomo -s mem0~llm -s zep~llm --memory-llm qwen2.5-7b --llm qwen2.5-7
 - **Slow to build:** Mem0 makes one LLM call per turn (a ~7k-token prompt), Graphiti several. A LoCoMo conversation
   has 400-700 turns, so start with `--conv` on one or two conversations. With Ollama, start it with
   `OLLAMA_CONTEXT_LENGTH=16384`: the default window cuts these prompts off (the Kaggle notebook sets it).
+- **Larger memory models:** `--memory-llm qwen3.6-35b` (also `gemma4-26b`, `qwen3.6-27b`) needs more memory than one T4
+  has, so on Kaggle Ollama spreads it over both GPUs. These models think before they answer by default. The benchmark turns
+  that off, because the thinking counts against the reply caps below. On conv-26 (419 turns, Kaggle T4 x2), qwen3.6-35b
+  built Mem0's memory in 23 minutes and Zep's in 76, with no failed turns, faster than qwen2.5-7b (71 minutes and
+  2 h 47 min). `gemma4-26b` was only tried with Mem0 on 12 turns, and `qwen3.6-27b` has not been run.
 - **Scoring:** each memory / fact keeps the turns it came from, so recall@k works as for chunks (a fact is a hit
   for the turns that produced it). With `~llm --judge` the headline is answer accuracy. Facts are much shorter than
   chunks: compare `recall@1000tok` and `ctx tok` for an equal text budget.

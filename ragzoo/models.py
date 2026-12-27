@@ -35,7 +35,13 @@ LLMS = {   # ollama tag for local/kaggle, hf id for pod (vLLM)
     "qwen2.5-14b":  {"ollama": "qwen2.5:14b-instruct", "hf": "Qwen/Qwen2.5-14B-Instruct", "ram_mb": 10000},
     "llama3.2-3b":  {"ollama": "llama3.2:3b", "hf": "meta-llama/Llama-3.2-3B-Instruct", "ram_mb": 2500},
     "llama3.1-8b":  {"ollama": "llama3.1:8b", "hf": "meta-llama/Llama-3.1-8B-Instruct", "ram_mb": 6000},
+    # bigger models, mainly to build Mem0 / Zep memories (--memory-llm). Kaggle spreads them over both T4s.
+    # They "think" before answering unless told not to; `thinks` makes the memory builders turn that off (see memory.py).
+    "gemma4-26b":   {"ollama": "gemma4:26b", "hf": "google/gemma-4-26B-A4B-it", "ram_mb": 18000, "thinks": True},
+    "qwen3.6-27b":  {"ollama": "qwen3.6:27b", "hf": "Qwen/Qwen3.6-27B", "ram_mb": 20000, "thinks": True},
+    "qwen3.6-35b":  {"ollama": "qwen3.6:35b", "hf": "Qwen/Qwen3.6-35B-A3B", "ram_mb": 25000, "thinks": True},
 }
+ONE_GPU_MB = 14000   # LLMs above this do not fit on one 16 GB Kaggle T4 with a 16k context
 HEAVY_MB = 1500   # warn when running a model this big on the local CPU
 
 _HF_TO_SHORT = {
@@ -65,6 +71,10 @@ def llm_name_for(name: str, backend_name: str) -> str:
 
 def llm_short(name: str) -> str:
     return _LLM_TO_SHORT.get(name, name)
+
+
+def llm_thinks(name: str | None) -> bool:
+    return bool((LLMS.get(llm_short(name or "")) or {}).get("thinks"))
 
 
 def embedder_conf(name: str) -> dict:

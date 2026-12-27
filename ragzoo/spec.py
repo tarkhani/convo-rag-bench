@@ -111,6 +111,9 @@ def behaviour(stages: dict) -> dict:
                          {"package": MM.GRAPHITI_PACKAGE,
                           "max_tokens_every_call": stages["index"].get("max_tokens", MM.GRAPHITI_MAX_TOKENS),
                           "one_episode_index": stages["index"].get("one_episode_index", True)})
+        from ragzoo.models import llm_thinks
+        if llm_thinks(stages["index"].get("model")):   # only added for these models: older tags stay as they are
+            out["memory"]["thinking"] = "off"
     return out
 
 

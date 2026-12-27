@@ -92,23 +92,27 @@ call an LLM for every message, so start with one conversation (`--conv conv-26`)
 
 **Memory systems** (one conversation, conv-26, 199 questions, same answer model and judge).
 
-| strategy | accuracy | recall@10 | words given to the answer model |
-|---|---|---|---|
-| `hybrid-rerank~llm` | 0.503 | 0.928 | 2,338 |
-| `mem0~llm` | 0.477 (tie with the first row) | 0.478 | 200 |
-| `zep~llm` | 0.387 | 0.560 | 124 |
+| strategy | model building the memories | accuracy | recall@10 | words given to the answer model |
+|---|---|---|---|---|
+| `mem0~llm` | qwen3.6-35b | 0.518 | 0.654 | 270 |
+| `hybrid-rerank~llm` | none | 0.503 (tie with the first row) | 0.928 | 2,338 |
+| `mem0~llm` | qwen2.5-7b | 0.477 (tie) | 0.478 | 200 |
+| `zep~llm` | qwen3.6-35b | 0.452 (tie) | 0.528 | 127 |
+| `zep~llm` | qwen2.5-7b | 0.387 | 0.560 | 124 |
 
 All scores of these runs: [view the leaderboard page](https://htmlpreview.github.io/?https://github.com/tarkhani/convo-rag-bench/blob/main/results_public/leaderboard.html),
 or get the files: [HTML](results_public/leaderboard.html) (download and open it), [CSV](results_public/leaderboard.csv).
 
 How to read these:
 
-- Mem0 and Zep built their memories with qwen2.5-7b, not the larger models their makers use, and one conversation is
-  a small test. Compare these numbers with each other, [not with published papers](docs/metrics.md#comparing-with-published-numbers).
+- One conversation is a small test. With the larger memory model both Mem0 and Zep scored higher, but the gains are
+  within chance (paired by question: Mem0 p = 0.30, Zep p = 0.10), and on questions the conversation can answer,
+  `hybrid-rerank~llm` still leads (0.526, against 0.421 for Mem0 and 0.329 for Zep). Compare these numbers
+  with each other, [not with published papers](docs/metrics.md#comparing-with-published-numbers).
 - On a sample of 150 answers, weighted towards hard cases, the judge agreed with a person 81% of the time
   ([details](docs/metrics.md#judge-agreement)).
-- These runs were made before the project's first commit, so the leaderboard doesn't mark them as
-  [valid](docs/metrics.md#how-the-leaderboard-compares-runs).
+- The leaderboard marks none of these runs as [valid](docs/metrics.md#how-the-leaderboard-compares-runs): the two with
+  qwen3.6-35b were made with uncommitted code changes, the others before the project's first commit.
 
 ## Documentation
 

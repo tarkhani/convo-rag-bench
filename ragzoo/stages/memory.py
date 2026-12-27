@@ -20,6 +20,7 @@ import logging
 import os
 import time
 
+from ragzoo.models import llm_thinks
 from ragzoo.schema import Unit
 
 os.environ.setdefault("MEM0_TELEMETRY", "false")
@@ -243,6 +244,8 @@ class Mem0:
             "history_db_path": str(self.dir / "history.db"),
         })
         m.embedding_model = Emb()   # also used for entity linking
+        if llm_thinks(self.model):
+            _no_thinking(m.llm.client)
         raw = m.llm.generate_response
         fixes = self._fixes = _OPEN[key + "#fixes"] = {}
 
@@ -381,6 +384,17 @@ def _cap_replies(client, cap: int, stats: dict, cut_log=None, one_index: bool = 
     client.chat.completions.create = create
 
 
+def _no_thinking(client):
+    """Ask the server for plain answers from a model that thinks first by default. The thinking counts against the
+    reply cap, so with it a capped reply is often empty."""
+    raw = client.chat.completions.create
+
+    def create(*a, **kw):
+        kw["reasoning_effort"] = "none"
+        return raw(*a, **kw)
+    client.chat.completions.create = create
+
+
 def _run(coro):
     loop = _OPEN.setdefault("__loop__", asyncio.new_event_loop())
     return loop.run_until_complete(coro)
@@ -464,6 +478,8 @@ class Graphiti:
         llm = OpenAIGenericClient(LLMConfig(api_key=api_key, model=name, small_model=name, base_url=url,
                                             temperature=self.temperature, max_tokens=self.max_tokens),
                                   max_tokens=self.max_tokens)
+        if llm_thinks(self.model):
+            _no_thinking(llm.client)
         self._replies = _OPEN[key + "#replies"] = {}
         _cap_replies(llm.client, self.max_tokens, self._replies, self.dir / "cut_replies.jsonl", self.one_episode_index)
         g = G(graph_driver=driver, embedder=Emb(), cross_encoder=Rerank(), llm_client=llm)
